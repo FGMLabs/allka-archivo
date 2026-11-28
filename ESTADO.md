@@ -7,9 +7,9 @@ Bitácora del proyecto: decisiones, avance y pendientes. Se lee al empezar cada 
 ## Dónde estamos
 
 - Fase 0 terminada. La arquitectura se aprobó el 26/11/2026, ya corregida tras una revisión de seguridad independiente.
-- Fase 1 en curso (contratos).
+- Fase 1 terminada (contratos). El dueño la aprobó el 28/11/2026. Falta pasar el código a la rama principal (botón **Merge** del pull request #1, lo hace el dueño).
   - Hecho: proyecto Hardhat 3, pruebas automáticas en cada cambio (CI), el token de prueba `TestUSDT0` y los tres contratos (`Prenda`, `Venta` y `Mercado`) con sus tests. Cuatro revisiones independientes: una de `Prenda`, otra de `Venta`, `Mercado` y los tres juntos, una tercera de lo que cambió después y una cuarta de las correcciones de la tercera. Ninguna encontró fallas críticas ni altas; lo que encontraron está corregido o anotado como límite conocido. También están escritas las decisiones que el dueño aprobó el 26/11/2026.
-  - Desplegado en la testnet de Conflux eSpace el 28/11/2026, desde la computadora del dueño, con el código publicado en ConfluxScan y un drop de prueba cargado (ver abajo). Falta la aprobación del dueño.
+  - Desplegado en la testnet de Conflux eSpace el 28/11/2026, desde la computadora del dueño, con el código publicado en ConfluxScan y un drop de prueba cargado (ver abajo).
 
 ## Decisiones tomadas
 
@@ -341,5 +341,4 @@ Drop de prueba 1 cargado con `scripts/create-test-drop.ts`: prendas 101, 102 y 1
 
 ## Próximos pasos
 
-1. Aprobación de la Fase 1 por el dueño.
-2. Fase 2: sitio con drops y compra en USDT0.
+1. Fase 2: sitio con drops y compra en USDT0. No espera la respuesta de Conflux sobre el pago con tarjeta: eso va en un módulo de venta aparte, más adelante.
