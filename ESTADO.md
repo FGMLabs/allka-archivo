@@ -311,7 +311,7 @@ Para probar el despliegue en una red simulada: `npx hardhat ignition deploy igni
 
 Si la máquina no puede descargar el compilador de Solidity, se puede indicar uno local con la variable `ALLKA_SOLC_PATH` (binario nativo o `soljson.js` de la versión 0.8.38).
 
-Para desplegar en la testnet de Conflux eSpace, paso a paso: [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md). Después del despliegue, `npx hardhat ignition verify chain-71` publica el código en ConfluxScan y `npx hardhat run scripts/create-test-drop.ts --network confluxESpaceTestnet` carga un drop de prueba. Esos tres pasos todavía no se corrieron contra la testnet real.
+Para desplegar en la testnet de Conflux eSpace, paso a paso: [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md). Después del despliegue, `npx hardhat ignition verify chain-71 --network confluxESpaceTestnet` publica el código en ConfluxScan y `npx hardhat run scripts/create-test-drop.ts --network confluxESpaceTestnet` carga un drop de prueba. Esos tres pasos todavía no se corrieron contra la testnet real.
 
 ## Allka Archivo Genesis (Conflux Arena)
 
@@ -335,7 +335,7 @@ Lo hizo el dueño desde su computadora con Windows, siguiendo [docs/DESPLIEGUE.m
 
 Ignition terminó con `successfully deployed`, incluidos los dos pasos de configuración (`Prenda.setMinter` para `Venta` y `Prenda.authorizeMarket` para `Mercado`). Las direcciones se copiaron de la captura de pantalla del dueño y coinciden con su suma de control. Todavía no se miraron en ConfluxScan desde el equipo técnico.
 
-Pendiente: publicar el código (`npx hardhat ignition verify chain-71`) y cargar el drop de prueba.
+Pendiente: publicar el código (`npx hardhat ignition verify chain-71 --network confluxESpaceTestnet`) y cargar el drop de prueba.
 
 ## Próximos pasos
 

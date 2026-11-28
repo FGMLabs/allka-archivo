@@ -150,10 +150,10 @@ Qué se desplegó: un USDT0 de prueba que cualquiera puede fabricar, el contrato
 Así cualquiera puede leer el código de cada contrato al lado de su dirección.
 
 ```
-npx hardhat ignition verify chain-71
+npx hardhat ignition verify chain-71 --network confluxESpaceTestnet
 ```
 
-Puede volver a pedir la contraseña del almacén.
+Puede volver a pedir la contraseña del almacén. La parte `--network confluxESpaceTestnet` hace falta: sin ella el programa intenta verificar en la red simulada y contesta `HHE80000: The network "default" with chain id "31337" is not supported`.
 
 ## Paso 10. Cargar un drop de prueba
 
