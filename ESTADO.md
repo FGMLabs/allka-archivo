@@ -17,7 +17,8 @@ Bitácora del proyecto: decisiones, avance y pendientes. Se lee al empezar cada 
 2. Versión 1: se cobra solo en la stablecoin USDT0. El pago con tarjeta y el acceso con mail pasan a la Etapa 2.
 3. Reventa: solo en USDT0.
 4. Cada NFT es una prenda física concreta, con talle fijo. Toda prenda está terminada, etiquetada y guardada antes de que su drop salga a la venta.
-   - Cambio propuesto por el dueño el 28/11/2026, a confirmar: la prenda se confecciona cuando se reclama, con un plazo de entrega de hasta 20 días. No cambia los contratos. Queda por definir si el talle sigue fijo en el NFT o se elige al reclamar, qué muestra la foto del NFT (el diseño o una muestra) y si se mantiene la cuota de guarda. El plazo de 20 días va en los términos de uso (abogado).
+   - Cambio del dueño el 28/11/2026: cada NFT es un diseño, no una pieza ya hecha. Hay un stock chico, compartido con allka.com.ar, y si hace falta la prenda se confecciona cuando se reclama, con un plazo de entrega de hasta 20 días. La foto del NFT es la real, con producción de foto y video, y la página muestra descripción y guía de talles como cualquier tienda de ropa. El talle se elige al reclamar (el sitio puede guardar el que se eligió al comprar como preferencia). No cambia los contratos: el talle viaja con el pedido de reclamo, fuera de la cadena.
+   - Queda por definir: si se mantiene la cuota de guarda. El plazo de 20 días va en los términos de uso (abogado).
 5. Guarda: unos meses gratis y después una cuota en USDT0 que paga quien reclama. El derecho a la prenda no vence.
 6. Transferencias: el NFT solo se mueve a través del Mercado del sitio. Interruptor de una sola vía para liberarlas más adelante.
 7. Comisión de reventa: 2%, fija en este Mercado. No se puede subir.
