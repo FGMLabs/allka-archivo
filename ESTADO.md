@@ -1,6 +1,6 @@
 # ESTADO — Allka Archivo
 
-Última actualización: 27/11/2026
+Última actualización: 28/11/2026
 
 Bitácora del proyecto: decisiones, avance y pendientes. Se lee al empezar cada sesión de trabajo, junto con [CLAUDE.md](CLAUDE.md) y [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md).
 
@@ -17,6 +17,7 @@ Bitácora del proyecto: decisiones, avance y pendientes. Se lee al empezar cada 
 2. Versión 1: se cobra solo en la stablecoin USDT0. El pago con tarjeta y el acceso con mail pasan a la Etapa 2.
 3. Reventa: solo en USDT0.
 4. Cada NFT es una prenda física concreta, con talle fijo. Toda prenda está terminada, etiquetada y guardada antes de que su drop salga a la venta.
+   - Cambio propuesto por el dueño el 28/11/2026, a confirmar: la prenda se confecciona cuando se reclama, con un plazo de entrega de hasta 20 días. No cambia los contratos. Queda por definir si el talle sigue fijo en el NFT o se elige al reclamar, qué muestra la foto del NFT (el diseño o una muestra) y si se mantiene la cuota de guarda. El plazo de 20 días va en los términos de uso (abogado).
 5. Guarda: unos meses gratis y después una cuota en USDT0 que paga quien reclama. El derecho a la prenda no vence.
 6. Transferencias: el NFT solo se mueve a través del Mercado del sitio. Interruptor de una sola vía para liberarlas más adelante.
 7. Comisión de reventa: 2%, fija en este Mercado. No se puede subir.
@@ -310,6 +311,15 @@ Para probar el despliegue en una red simulada: `npx hardhat ignition deploy igni
 Si la máquina no puede descargar el compilador de Solidity, se puede indicar uno local con la variable `ALLKA_SOLC_PATH` (binario nativo o `soljson.js` de la versión 0.8.38).
 
 Para desplegar en la testnet de Conflux eSpace, paso a paso: [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md). Después del despliegue, `npx hardhat ignition verify chain-71` publica el código en ConfluxScan y `npx hardhat run scripts/create-test-drop.ts --network confluxESpaceTestnet` carga un drop de prueba. Esos tres pasos todavía no se corrieron contra la testnet real.
+
+## Allka Archivo Genesis (Conflux Arena)
+
+FGM Labs va a lanzar con Conflux Arena, del 15 al 25/12/2026, la colección Allka Archivo Genesis: un ERC-721 del contrato "NFT v2" de Arena, sin prenda física. El dueño quiere que se pueda revender en Allka Archivo cuando se lance. Brief: JLAG_Brief_NFT_Genesis_Allka_Archivo (documento del dueño).
+
+- No cambia `Prenda` ni frena el despliegue de la Fase 1.
+- El `Mercado` actual solo mueve NFT de `Prenda` y se apoya en sus protecciones (cuenta de transferencias, permisos quitados, pausa). Para el Genesis hace falta un mercado aparte, propuesto para la Fase 3: se propone un contrato chico solo para esa colección antes que un mercado de varias colecciones. Se propone y se espera el ok del dueño.
+- Hace falta de Arena: dirección del contrato (y una copia en testnet), código verificado o ABI, bloque de despliegue y confirmación de que es un ERC-721 estándar.
+- Límite: el Genesis también se puede vender fuera del sitio, porque el contrato es de Arena.
 
 ## Próximos pasos
 
