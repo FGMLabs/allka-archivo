@@ -87,3 +87,9 @@ if (network.testToken && network.chain.testnet !== true) {
 
 /** The test token and USDT0 both have 6 decimals. */
 export const TOKEN_DECIMALS = 6;
+
+/** Below this much of the network's coin (0.01 CFX) a wallet cannot pay the gas of an approval and a purchase. */
+export const MIN_GAS = 10_000_000_000_000_000n;
+
+/** How long to wait for the network to confirm a transaction before pointing to the explorer. */
+export const RECEIPT_TIMEOUT_MS = 180_000;

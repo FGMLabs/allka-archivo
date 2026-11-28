@@ -8,7 +8,7 @@ import { simulateContract, waitForTransactionReceipt } from "wagmi/actions";
 import { prendaAbi } from "@/abi/prenda";
 import { testUsdt0Abi } from "@/abi/testUsdt0";
 import { ventaAbi } from "@/abi/venta";
-import { network } from "@/config/network";
+import { MIN_GAS, network, RECEIPT_TIMEOUT_MS } from "@/config/network";
 import { messageFor } from "@/lib/errors";
 import { formatUsd } from "@/lib/format";
 import { useLanguage, type TextKey } from "@/lib/i18n";
@@ -24,12 +24,8 @@ const buyAbi = [
   ...testUsdt0Abi.filter((entry) => entry.type === "error"),
 ] as const;
 
-type Step = "idle" | "checking" | "approving" | "buying" | "done";
+type Step = "idle" | "checking" | "approving" | "buying" | "slow" | "done";
 
-/** How long to wait for the network to confirm before telling the buyer to look at the explorer. */
-const RECEIPT_TIMEOUT_MS = 180_000;
-/** Below this much CFX (0.01) a new wallet cannot pay the gas of the approval and the purchase. */
-const MIN_GAS = 10_000_000_000_000_000n;
 const PENDING_KEY = "allka-archivo-pending-buy-";
 
 function savePending(tokenId: number, hash: `0x${string}` | null) {
@@ -113,30 +109,36 @@ export function BuyPanel({
   const owner = reads.data?.[2]?.status === "success" ? (reads.data[2].result as string) : undefined;
   const mine = Boolean(address && owner && owner.toLowerCase() === address.toLowerCase());
 
+  /**
+   * Waits for a purchase that was already sent. If the network is slow, the purchase stays saved and the panel keeps
+   * showing it (with a button to check again) instead of offering to buy a second time.
+   */
+  async function follow(hash: `0x${string}`) {
+    setTxHash(hash);
+    setStep("buying");
+    try {
+      await waitForTransactionReceipt(config, { hash, chainId: network.chain.id, timeout: RECEIPT_TIMEOUT_MS });
+      savePending(tokenId, null);
+      setStep("done");
+      onBought();
+    } catch (e) {
+      const message = messageFor(e);
+      if (message === "slowTx") {
+        setStep("slow");
+      } else {
+        savePending(tokenId, null);
+        setError(message);
+        setStep("idle");
+      }
+    } finally {
+      void reads.refetch();
+    }
+  }
+
   // A purchase sent before the page was reloaded: wait for it again instead of offering to buy twice.
   useEffect(() => {
     const pending = loadPending(tokenId);
-    if (!pending) return;
-    let cancelled = false;
-    setTxHash(pending);
-    setStep("buying");
-    waitForTransactionReceipt(config, { hash: pending, chainId: network.chain.id, timeout: RECEIPT_TIMEOUT_MS })
-      .then(() => {
-        if (cancelled) return;
-        savePending(tokenId, null);
-        setStep("done");
-        onBought();
-      })
-      .catch((e) => {
-        if (cancelled) return;
-        if (messageFor(e) !== "slowTx") savePending(tokenId, null);
-        setError(messageFor(e));
-        setStep("idle");
-        void reads.refetch();
-      });
-    return () => {
-      cancelled = true;
-    };
+    if (pending) void follow(pending);
     // Only when the page opens for this garment.
   }, [tokenId]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -209,19 +211,12 @@ export function BuyPanel({
         args,
         chainId: network.chain.id,
       });
-      setTxHash(hash);
       savePending(tokenId, hash);
-      await waitForTransactionReceipt(config, { hash, chainId: network.chain.id, timeout: RECEIPT_TIMEOUT_MS });
-      savePending(tokenId, null);
-      setStep("done");
-      onBought();
+      void follow(hash);
     } catch (e) {
-      const message = messageFor(e);
-      // A purchase that is only slow stays saved, so a reload keeps waiting for it.
-      if (message !== "slowTx") savePending(tokenId, null);
-      setError(message);
+      // Refused before anything was sent: by the simulation or in the wallet.
+      setError(messageFor(e));
       setStep("idle");
-      void reads.refetch();
     }
   }
 
@@ -239,6 +234,17 @@ export function BuyPanel({
   }
 
   // 2. Something in progress, whatever the refreshed status says meanwhile.
+  if (step === "slow" && txHash) {
+    return (
+      <div className="notice" role="status" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+        <span>{t("slowTx")}</span>
+        {explorerLink}
+        <button type="button" className="btn btn-ghost btn-block" onClick={() => void follow(txHash)}>
+          {t("checkAgain")}
+        </button>
+      </div>
+    );
+  }
   if (busy) {
     return (
       <div className="notice" role="status" style={{ display: "flex", flexDirection: "column", gap: 8 }}>

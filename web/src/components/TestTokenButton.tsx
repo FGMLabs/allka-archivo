@@ -1,11 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { useConfig, useWriteContract } from "wagmi";
-import { waitForTransactionReceipt } from "wagmi/actions";
+import { useConfig, useConnection, useWriteContract } from "wagmi";
+import { simulateContract, waitForTransactionReceipt } from "wagmi/actions";
 
 import { testUsdt0Abi } from "@/abi/testUsdt0";
-import { network } from "@/config/network";
+import { network, RECEIPT_TIMEOUT_MS } from "@/config/network";
 import { messageFor } from "@/lib/errors";
 import { useLanguage, type TextKey } from "@/lib/i18n";
 
@@ -15,6 +15,7 @@ const FIFTY = 50_000_000n;
 export function TestTokenButton({ onDone, disabled = false }: { onDone?: () => void; disabled?: boolean }) {
   const { t } = useLanguage();
   const config = useConfig();
+  const { address } = useConnection();
   const { writeContractAsync } = useWriteContract();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<TextKey | null>(null);
@@ -29,6 +30,14 @@ export function TestTokenButton({ onDone, disabled = false }: { onDone?: () => v
           setBusy(true);
           setError(null);
           try {
+            await simulateContract(config, {
+              address: network.contracts.paymentToken,
+              abi: testUsdt0Abi,
+              functionName: "mint",
+              args: [FIFTY],
+              account: address,
+              chainId: network.chain.id,
+            });
             const hash = await writeContractAsync({
               address: network.contracts.paymentToken,
               abi: testUsdt0Abi,
@@ -36,7 +45,7 @@ export function TestTokenButton({ onDone, disabled = false }: { onDone?: () => v
               args: [FIFTY],
               chainId: network.chain.id,
             });
-            await waitForTransactionReceipt(config, { hash, chainId: network.chain.id });
+            await waitForTransactionReceipt(config, { hash, chainId: network.chain.id, timeout: RECEIPT_TIMEOUT_MS });
             onDone?.();
           } catch (e) {
             setError(messageFor(e));

@@ -7,7 +7,7 @@ import { useBalance, useConnection, useDisconnect, useReadContracts } from "wagm
 import { prendaAbi } from "@/abi/prenda";
 import { testUsdt0Abi } from "@/abi/testUsdt0";
 import { catalog, dropOfGarment, garmentOf } from "@/catalog";
-import { network } from "@/config/network";
+import { MIN_GAS, network } from "@/config/network";
 import { formatUsd, shortAddress } from "@/lib/format";
 import { useLanguage } from "@/lib/i18n";
 
@@ -53,6 +53,9 @@ function Pieces() {
   const gas = useBalance({ address, chainId: network.chain.id, query: { enabled: Boolean(address), refetchInterval: 15_000 } });
   const balanceRead = reads.data?.[tokenIds.length];
   const balance = balanceRead?.status === "success" ? (balanceRead.result as bigint) : undefined;
+  // balanceOf never reverts: if it failed, the network did not answer, and the empty list would be wrong.
+  const readFailed = reads.isError || balanceRead?.status === "failure";
+  const lowGas = gas.data !== undefined && gas.data.value < MIN_GAS;
 
   return (
     <>
@@ -61,12 +64,17 @@ function Pieces() {
           {t("myArchive")}
         </h1>
         <span className="small muted">
-          {reads.isLoading ? t("loading") : `${owned.length} ${t("piecesCount")}`}
+          {reads.isLoading || readFailed ? t("loading") : `${owned.length} ${t("piecesCount")}`}
         </span>
       </section>
 
       <section className="section" style={{ display: "flex", flexDirection: "column", gap: 24 }}>
-        {!reads.isLoading && owned.length === 0 && (
+        {readFailed && (
+          <p className="small soft" role="status" style={{ margin: 0 }}>
+            {t("readError")}
+          </p>
+        )}
+        {!reads.isLoading && !readFailed && owned.length === 0 && (
           <p className="soft" style={{ margin: 0 }}>
             {t("noPieces")} <Link href="/">{t("seePieces")}</Link>
           </p>
@@ -105,12 +113,12 @@ function Pieces() {
           <span className="muted">{network.chain.nativeCurrency.symbol} (gas)</span>
           <span>{gas.data === undefined ? "…" : Number(formatEther(gas.data.value)).toLocaleString(language === "es" ? "es-AR" : "en-US", { maximumFractionDigits: 4 })}</span>
         </div>
-        {gas.data !== undefined && gas.data.value === 0n && network.faucetUrl && (
+        {lowGas && network.faucetUrl && (
           <a href={network.faucetUrl} target="_blank" rel="noreferrer" className="small">
             {t("faucet")}
           </a>
         )}
-        <TestTokenButton disabled={gas.data?.value === 0n} onDone={() => void reads.refetch()} />
+        <TestTokenButton disabled={lowGas} onDone={() => void reads.refetch()} />
         {network.explorerUrl && address && (
           <a href={`${network.explorerUrl}/address/${address}`} target="_blank" rel="noreferrer" className="small">
             {t("seeOnExplorer")}

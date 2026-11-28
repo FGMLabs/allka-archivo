@@ -104,7 +104,13 @@ export function useGarments(tokenIds: number[]) {
     drops,
     statusOf,
     isLoading: garmentReads.isLoading || dropReads.isLoading,
-    isError: garmentReads.isError || dropReads.isError,
+    // These reads never revert, so any failed one means the network did not answer. With several reads per request,
+    // a network failure shows up as failed reads, not as a failed query.
+    isError:
+      garmentReads.isError ||
+      dropReads.isError ||
+      Boolean(garmentReads.data?.some((read) => read.status === "failure")) ||
+      Boolean(dropReads.data?.some((read) => read.status === "failure")),
     refetch: () => {
       void garmentReads.refetch();
       void dropReads.refetch();

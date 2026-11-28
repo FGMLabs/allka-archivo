@@ -107,7 +107,7 @@ export function GarmentView({ tokenId }: { tokenId: number }) {
               <span className="small soft">
                 {terms.feePerPeriod === 0n || terms.maxFee === 0n
                   ? t("storageFree")
-                  : fill(t("storageTerms"), {
+                  : fill(days(terms.freePeriod) > 0 ? t("storageTerms") : t("storageTermsNoFree"), {
                       days: String(days(terms.freePeriod)),
                       fee: formatUsd(terms.feePerPeriod, language),
                       max: formatUsd(terms.maxFee, language),
