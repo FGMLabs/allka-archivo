@@ -341,7 +341,11 @@ El mismo revisor miró después las correcciones. Confirmó que funcionan y enco
 
 Qué se probó en el equipo técnico, con una red local de Hardhat y el sitio armado para esa red: las páginas responden; un recorrido completo de compra por el relevo del sitio (cuenta regresiva antes de abrir, "todavía no abrió", saldo cero, USDT0 de prueba, autorizar el monto exacto, precio cambiado, compra, la pieza queda en el archivo de quien compró, se pagó exactamente el precio, no queda autorización sobrante, la pieza pasa a "vendida", una segunda persona ve "alguien la compró antes" y compra otra); y los intentos de abuso del relevo, incluido el que encontró la revisión. El sitio también se armó para la testnet real.
 
-Qué no se pudo probar acá: la lectura de la testnet real (el equipo técnico no llega a ese nodo), y tocar los botones con una billetera de verdad en un celular. Eso lo prueba el dueño.
+Publicado en Vercel el 28/11/2026: https://allka-archivo.vercel.app (proyecto `allka-archivo` en la cuenta del dueño, aparte de `allka-web`, que no se tocó). Carpeta `web`, Node 22, rama `fase-2/sitio`. La dirección `allka-archivo.vercel.app` queda abierta a cualquiera; las vistas previas de otras ramas siguen pidiendo sesión de Vercel. La rama principal de Vercel sigue siendo `main`: cada cambio en `fase-2/sitio` arma una vista previa, y para pasarlo a la dirección pública hay que publicarlo como producción (lo hace el equipo técnico desde la conexión con Vercel).
+
+Revisado en el Chrome del dueño contra la testnet real: el inicio muestra el drop 1 en venta con las tres piezas a US$ 5, y la página de la 101 muestra la guarda (30 días gratis, después 1 USDT0 cada 30 días, hasta 3), "datos verificados contra la red" y el botón para conectar la billetera.
+
+Qué falta probar: tocar los botones con una billetera de verdad en un celular. Eso lo prueba el dueño.
 
 Pendiente del sitio: fotos, videos, descripciones y tabla de talles reales (los carga allka); el catálogo hoy está en el código y en la Fase 4 pasa al panel de administración; ingreso con mail y pago con tarjeta (propuesta del dueño, a aprobar); acceso anticipado con la foto de holders de $FGM; ícono de la pestaña con el logo de allka.
 
@@ -374,5 +378,5 @@ Drop de prueba 1 cargado con `scripts/create-test-drop.ts`: prendas 101, 102 y 1
 ## Próximos pasos
 
 1. El dueño aprueba la Fase 1 en GitHub: botón **Merge** del pull request #1.
-2. Publicar el sitio en Vercel desde la rama `fase-2/sitio` y que el dueño lo pruebe desde el celular con MetaMask o Fluent: comprar una prenda de prueba y verla en Mi archivo.
+2. Que el dueño pruebe https://allka-archivo.vercel.app desde el celular con MetaMask o Fluent: comprar una prenda de prueba y verla en Mi archivo; una segunda persona compra otra.
 3. Con el ok del dueño a la Fase 2, pasar a la Fase 3 (reventa). El pago con tarjeta y el ingreso con mail van en un módulo de venta aparte, a proponer y aprobar.
