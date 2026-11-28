@@ -137,7 +137,7 @@ Límites conocidos que se suman:
 - Si compra un contrato que después no puede operar, su NFT queda trabado. Es responsabilidad de ese comprador.
 - La llave de administración también es la llave del stock sin vender: quien la tenga puede sumar un módulo de venta falso, crear NFT y reclamarlos.
 
-Para tener en cuenta en la Etapa 2 (tarjeta): no hay forma de quitar un NFT después de un contracargo, y pagar la guarda con tarjeta implica que FGM la perdone en la cadena.
+Para tener en cuenta en la Etapa 2 (tarjeta): no hay forma de quitar un NFT después de un contracargo, y pagar la guarda con tarjeta implica que FGM la perdone en la cadena. Además, `Venta.buy` le entrega el NFT a quien paga, y mientras las transferencias estén cerradas el NFT no se puede pasar después a otra billetera. Un proveedor de checkout que paga con su propia billetera necesitaría comprar a nombre del cliente: eso pide un módulo de venta nuevo (se puede sumar sin tocar `Prenda`), según cómo llame al contrato el proveedor que elija Conflux.
 
 Pendientes que salieron al escribirlo:
 
