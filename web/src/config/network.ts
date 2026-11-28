@@ -1,0 +1,79 @@
+import { defineChain, type Address, type Chain } from "viem";
+import { confluxESpaceTestnet } from "viem/chains";
+
+/**
+ * Which deployment the site talks to. `testnet` is the Conflux eSpace testnet deployment of 28/11/2026. `local` is a
+ * Hardhat node on this computer, for development: its addresses come from environment variables, because they
+ * change every time the node starts.
+ */
+export type NetworkName = "testnet" | "local";
+
+export interface Network {
+  name: NetworkName;
+  chain: Chain;
+  /** The JSON-RPC endpoint the site's server forwards read requests to. */
+  rpcUrl: string;
+  explorerUrl: string | null;
+  /** Whether the test token can be minted from the site. Only on test networks. */
+  testToken: boolean;
+  contracts: {
+    prenda: Address;
+    venta: Address;
+    mercado: Address;
+    paymentToken: Address;
+  };
+}
+
+const localChain = defineChain({
+  id: 31337,
+  name: "Hardhat local",
+  nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 },
+  rpcUrls: { default: { http: ["http://127.0.0.1:8545"] } },
+});
+
+const networks: Record<NetworkName, () => Network> = {
+  testnet: () => ({
+    name: "testnet",
+    chain: confluxESpaceTestnet,
+    rpcUrl: process.env.RPC_URL ?? confluxESpaceTestnet.rpcUrls.default.http[0],
+    explorerUrl: "https://evmtestnet.confluxscan.org",
+    testToken: true,
+    contracts: {
+      prenda: "0xB547516c3E028b9eF74d17Da0919DCa60C5bB5BF",
+      venta: "0x5eC50edaa37B336dF0C5b609c8a1Bd68FC3B0a8B",
+      mercado: "0xeD6Db0aF1F92d437D0d4dD2080bC5f9c9FEEB7A0",
+      paymentToken: "0x6c9398E39B7db291f360f1dd58E0222247DB041B",
+    },
+  }),
+  local: () => ({
+    name: "local",
+    chain: localChain,
+    rpcUrl: process.env.RPC_URL ?? "http://127.0.0.1:8545",
+    explorerUrl: null,
+    testToken: true,
+    contracts: {
+      prenda: required(process.env.NEXT_PUBLIC_LOCAL_PRENDA, "NEXT_PUBLIC_LOCAL_PRENDA"),
+      venta: required(process.env.NEXT_PUBLIC_LOCAL_VENTA, "NEXT_PUBLIC_LOCAL_VENTA"),
+      mercado: required(process.env.NEXT_PUBLIC_LOCAL_MERCADO, "NEXT_PUBLIC_LOCAL_MERCADO"),
+      paymentToken: required(process.env.NEXT_PUBLIC_LOCAL_TOKEN, "NEXT_PUBLIC_LOCAL_TOKEN"),
+    },
+  }),
+};
+
+function required(value: string | undefined, name: string): Address {
+  if (!value || !/^0x[0-9a-fA-F]{40}$/.test(value)) {
+    throw new Error(`${name} must be set to a contract address to use the local network`);
+  }
+  return value as Address;
+}
+
+const selected = (process.env.NEXT_PUBLIC_NETWORK ?? "testnet") as NetworkName;
+if (!(selected in networks)) {
+  throw new Error(`Unknown NEXT_PUBLIC_NETWORK "${selected}": use "testnet" or "local"`);
+}
+
+/** The deployment this build of the site talks to. */
+export const network: Network = networks[selected]();
+
+/** The test token and USDT0 both have 6 decimals. */
+export const TOKEN_DECIMALS = 6;

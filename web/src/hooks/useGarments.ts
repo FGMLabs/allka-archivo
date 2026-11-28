@@ -1,0 +1,97 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { useReadContracts } from "wagmi";
+
+import { prendaAbi } from "@/abi/prenda";
+import { ventaAbi } from "@/abi/venta";
+import { network } from "@/config/network";
+import type { OnChainDrop, OnChainGarment } from "@/lib/sale";
+
+const REFRESH_MS = 10_000;
+
+/** What the contracts say about each garment of the list and about the drops they are in. Refreshed every 10 s. */
+export function useGarments(tokenIds: number[]) {
+  const garmentReads = useReadContracts({
+    contracts: tokenIds.flatMap((tokenId) => [
+      {
+        address: network.contracts.venta,
+        abi: ventaAbi,
+        functionName: "itemOf",
+        args: [BigInt(tokenId)],
+        chainId: network.chain.id,
+      } as const,
+      {
+        address: network.contracts.prenda,
+        abi: prendaAbi,
+        functionName: "isTokenIdUsed",
+        args: [BigInt(tokenId)],
+        chainId: network.chain.id,
+      } as const,
+    ]),
+    query: { refetchInterval: REFRESH_MS },
+  });
+
+  const garments = new Map<number, OnChainGarment>();
+  tokenIds.forEach((tokenId, i) => {
+    const item = garmentReads.data?.[2 * i];
+    const used = garmentReads.data?.[2 * i + 1];
+    if (item?.status !== "success" || used?.status !== "success") return;
+    const [dropId, price, sold, contentHash] = item.result as readonly [number, bigint, boolean, `0x${string}`];
+    garments.set(tokenId, { dropId: Number(dropId), price, sold, contentHash, used: used.result as boolean });
+  });
+
+  const dropIds = [...new Set([...garments.values()].map((g) => g.dropId).filter((id) => id > 0))].sort();
+  const dropReads = useReadContracts({
+    contracts: dropIds.map(
+      (dropId) =>
+        ({
+          address: network.contracts.venta,
+          abi: ventaAbi,
+          functionName: "dropOf",
+          args: [dropId],
+          chainId: network.chain.id,
+        }) as const,
+    ),
+    query: { enabled: dropIds.length > 0, refetchInterval: REFRESH_MS },
+  });
+
+  const drops = new Map<number, OnChainDrop>();
+  dropIds.forEach((dropId, i) => {
+    const read = dropReads.data?.[i];
+    if (read?.status !== "success") return;
+    const drop = read.result as { earlyStart: number; publicStart: number; closed: boolean; earlyRoot: `0x${string}` };
+    drops.set(dropId, {
+      earlyStart: Number(drop.earlyStart),
+      publicStart: Number(drop.publicStart),
+      closed: drop.closed,
+      earlyRoot: drop.earlyRoot,
+    });
+  });
+
+  return {
+    garments,
+    drops,
+    isLoading: garmentReads.isLoading || dropReads.isLoading,
+    isError: garmentReads.isError || dropReads.isError,
+    refetch: () => {
+      void garmentReads.refetch();
+      void dropReads.refetch();
+    },
+  };
+}
+
+/**
+ * The current time in seconds, ticking once a second, for countdowns.
+ * It is 0 until the page runs in the browser, so the page built on the server never shows a stale time.
+ */
+export function useNow(): number {
+  const [now, setNow] = useState(0);
+  useEffect(() => {
+    const tick = () => setNow(Math.floor(Date.now() / 1000));
+    tick();
+    const timer = setInterval(tick, 1000);
+    return () => clearInterval(timer);
+  }, []);
+  return now;
+}

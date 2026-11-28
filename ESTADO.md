@@ -312,7 +312,9 @@ Para probar el despliegue en una red simulada: `npx hardhat ignition deploy igni
 
 Si la máquina no puede descargar el compilador de Solidity, se puede indicar uno local con la variable `ALLKA_SOLC_PATH` (binario nativo o `soljson.js` de la versión 0.8.38).
 
-Para desplegar en la testnet de Conflux eSpace, paso a paso: [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md). Después del despliegue, `npx hardhat ignition verify chain-71 --network confluxESpaceTestnet` publica el código en ConfluxScan y `npx hardhat run scripts/create-test-drop.ts --network confluxESpaceTestnet` carga un drop de prueba. Esos tres pasos todavía no se corrieron contra la testnet real.
+Para desplegar en la testnet de Conflux eSpace, paso a paso: [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md). Después del despliegue, `npx hardhat ignition verify chain-71 --network confluxESpaceTestnet` publica el código en ConfluxScan y `npx hardhat run scripts/create-test-drop.ts --network confluxESpaceTestnet` carga un drop de prueba. Los tres pasos ya se corrieron contra la testnet real (ver abajo).
+
+El sitio está en `web/`, con sus propias dependencias: `cd web && npm install && npm run dev`. Cómo probarlo contra una red local y qué variables usa: [web/README.md](web/README.md). Si cambian los contratos, `node scripts/export-abis.mjs` (desde la raíz, después de compilar) copia sus interfaces al sitio.
 
 ## Allka Archivo Genesis (Conflux Arena)
 

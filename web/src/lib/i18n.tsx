@@ -1,0 +1,215 @@
+"use client";
+
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+
+export type Language = "es" | "en";
+
+const dictionary = {
+  es: {
+    login: "INGRESAR",
+    myArchive: "MI ARCHIVO",
+    onSale: "EN VENTA",
+    opensIn: "ABRE EN",
+    soldOut: "AGOTADO",
+    closed: "CERRADO",
+    sold: "VENDIDA",
+    pieces: "PIEZAS",
+    payWith: "Pagás con billetera cripto (USDT0). Pronto, también con tarjeta.",
+    heroText:
+      "Lo más único de allka. Cada pieza viene con su certificado digital: la prenda es tuya desde que la comprás y la pedís cuando quieras.",
+    seePieces: "VER LAS PIEZAS",
+    howItWorks: "CÓMO FUNCIONA",
+    step1Title: "Comprá",
+    step1Text: "Con tu billetera cripto. Muy pronto, también con tarjeta, como en cualquier tienda.",
+    step2Title: "Queda en tu archivo",
+    step2Text: "Tu pieza aparece en tu perfil. Podés guardarla o revenderla acá mismo.",
+    step3Title: "Pedila",
+    step3Text: "Elegís talle y dirección. Te llega en hasta 20 días.",
+    earlyAccess: "ACCESO ANTICIPADO",
+    earlyAccessText: "Holders de $FGM compran antes que nadie en cada drop.",
+    footer: "Hecho por allka · Tecnología FGM Labs · Red Conflux",
+    testnetBanner: "RED DE PRUEBA · la plata y las prendas de esta página no son reales",
+    size: "TALLE",
+    sizeGuide: "Guía de talles",
+    sizeNote: "Lo podés cambiar cuando pidas la prenda.",
+    buy: "COMPRAR",
+    thePiece: "LA PIEZA",
+    delivery: "ENTREGA",
+    deliveryText: "La pedís cuando quieras desde tu archivo. Te llega en hasta 20 días.",
+    certificate: "CERTIFICADO",
+    certificateText:
+      "Cada pieza tiene un certificado digital único en la red Conflux. Es la prueba de que es tuya y lo que te permite revenderla.",
+    verified: "Datos de la pieza verificados contra la red.",
+    notVerified: "Los datos de esta pieza no coinciden con los de la red. No la compres y avisanos.",
+    seeContract: "Ver el contrato de venta",
+    back: "< VOLVER",
+    loading: "Cargando…",
+    unknownPiece: "Esta pieza no existe.",
+    connectWallet: "CONECTAR BILLETERA",
+    noWallet:
+      "No encontramos una billetera en este navegador. En el celular, abrí esta página desde el navegador de MetaMask o de Fluent.",
+    switchNetwork: "CAMBIAR A LA RED CONFLUX",
+    getTestTokens: "CONSEGUIR 50 USDT0 DE PRUEBA",
+    balance: "Tu saldo",
+    notEnough: "No te alcanza el saldo.",
+    approve: "AUTORIZAR",
+    approveNote: "Primero autorizás el monto exacto; después comprás. Son dos firmas en tu billetera.",
+    waiting: "Esperando la confirmación de la red…",
+    bought: "¡Listo! La pieza ya está en tu archivo.",
+    seeTransaction: "Ver la operación",
+    seeOnExplorer: "Ver en el explorador",
+    goToArchive: "IR A MI ARCHIVO",
+    notOpenYet: "Todavía no abrió.",
+    earlyWindow: "Ahora compran solo los holders de $FGM de la foto.",
+    soldOrClosed: "Esta pieza ya no está a la venta.",
+    connectToSee: "Conectá tu billetera para ver tus piezas.",
+    noPieces: "Todavía no tenés piezas.",
+    stored: "Guardada en el archivo",
+    order: "PEDIR",
+    resell: "REVENDER",
+    soon: "Pronto",
+    yourWallet: "TU BILLETERA",
+    disconnect: "Salir",
+    piecesCount: "piezas",
+    errorRejected: "Cancelaste la operación en tu billetera.",
+    errorGeneric: "No se pudo completar. Probá de nuevo en un momento.",
+    errorPriceChanged: "El precio cambió. Recargá la página antes de comprar.",
+    errorAlreadySold: "Alguien la compró antes. Ya no está disponible.",
+    errorNotOpen: "El drop todavía no abrió.",
+    errorNotInSnapshot: "Tu billetera no está en la foto de holders de este drop.",
+    errorEarlyAlreadyMade: "Ya usaste tu compra anticipada en este drop.",
+    errorNoBalance: "No te alcanza el saldo de USDT0.",
+    errorNoAllowance: "Falta autorizar el monto. Tocá AUTORIZAR.",
+    errorNoGas: "Te falta CFX para pagar la red (gas).",
+    edition: "PIEZA",
+  },
+  en: {
+    login: "LOG IN",
+    myArchive: "MY ARCHIVE",
+    onSale: "ON SALE",
+    opensIn: "OPENS IN",
+    soldOut: "SOLD OUT",
+    closed: "CLOSED",
+    sold: "SOLD",
+    pieces: "PIECES",
+    payWith: "Pay with a crypto wallet (USDT0). Card payments coming soon.",
+    heroText:
+      "The most unique of allka. Every piece comes with its digital certificate: the garment is yours from the moment you buy it, and you request it whenever you want.",
+    seePieces: "SEE THE PIECES",
+    howItWorks: "HOW IT WORKS",
+    step1Title: "Buy",
+    step1Text: "With your crypto wallet. Soon also by card, like in any shop.",
+    step2Title: "It stays in your archive",
+    step2Text: "Your piece shows up in your profile. Keep it or resell it right here.",
+    step3Title: "Request it",
+    step3Text: "Choose size and address. It arrives within 20 days.",
+    earlyAccess: "EARLY ACCESS",
+    earlyAccessText: "$FGM holders buy before anyone else in every drop.",
+    footer: "Made by allka · Technology by FGM Labs · Conflux network",
+    testnetBanner: "TEST NETWORK · the money and garments on this page are not real",
+    size: "SIZE",
+    sizeGuide: "Size guide",
+    sizeNote: "You can change it when you request the garment.",
+    buy: "BUY",
+    thePiece: "THE PIECE",
+    delivery: "DELIVERY",
+    deliveryText: "Request it whenever you want from your archive. It arrives within 20 days.",
+    certificate: "CERTIFICATE",
+    certificateText:
+      "Every piece has a unique digital certificate on the Conflux network. It proves the piece is yours and lets you resell it.",
+    verified: "Piece data verified against the network.",
+    notVerified: "This piece's data does not match the network. Do not buy it and let us know.",
+    seeContract: "See the sale contract",
+    back: "< BACK",
+    loading: "Loading…",
+    unknownPiece: "This piece does not exist.",
+    connectWallet: "CONNECT WALLET",
+    noWallet:
+      "We could not find a wallet in this browser. On a phone, open this page from the MetaMask or Fluent browser.",
+    switchNetwork: "SWITCH TO CONFLUX",
+    getTestTokens: "GET 50 TEST USDT0",
+    balance: "Your balance",
+    notEnough: "Your balance is not enough.",
+    approve: "APPROVE",
+    approveNote: "First you approve the exact amount, then you buy. Two signatures in your wallet.",
+    waiting: "Waiting for the network to confirm…",
+    bought: "Done! The piece is in your archive.",
+    seeTransaction: "See the transaction",
+    seeOnExplorer: "See on the explorer",
+    goToArchive: "GO TO MY ARCHIVE",
+    notOpenYet: "It has not opened yet.",
+    earlyWindow: "Right now only the $FGM holders of the snapshot can buy.",
+    soldOrClosed: "This piece is no longer for sale.",
+    connectToSee: "Connect your wallet to see your pieces.",
+    noPieces: "You have no pieces yet.",
+    stored: "Stored in the archive",
+    order: "REQUEST",
+    resell: "RESELL",
+    soon: "Soon",
+    yourWallet: "YOUR WALLET",
+    disconnect: "Log out",
+    piecesCount: "pieces",
+    errorRejected: "You cancelled the operation in your wallet.",
+    errorGeneric: "It could not be completed. Try again in a moment.",
+    errorPriceChanged: "The price changed. Reload the page before buying.",
+    errorAlreadySold: "Someone bought it first. It is no longer available.",
+    errorNotOpen: "The drop has not opened yet.",
+    errorNotInSnapshot: "Your wallet is not in this drop's holder snapshot.",
+    errorEarlyAlreadyMade: "You already used your early purchase in this drop.",
+    errorNoBalance: "Your USDT0 balance is not enough.",
+    errorNoAllowance: "The amount is not approved yet. Tap APPROVE.",
+    errorNoGas: "You need CFX to pay the network fee (gas).",
+    edition: "PIECE",
+  },
+} as const;
+
+export type TextKey = keyof (typeof dictionary)["es"];
+
+interface LanguageContextValue {
+  language: Language;
+  setLanguage: (language: Language) => void;
+  t: (key: TextKey) => string;
+}
+
+const LanguageContext = createContext<LanguageContextValue | null>(null);
+const STORAGE_KEY = "allka-archivo-language";
+
+export function LanguageProvider({ children }: { children: ReactNode }) {
+  const [language, setLanguageState] = useState<Language>("es");
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(STORAGE_KEY);
+      if (saved === "es" || saved === "en") setLanguageState(saved);
+    } catch {
+      // Storage can be unavailable (private mode): Spanish stays.
+    }
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.lang = language;
+  }, [language]);
+
+  const setLanguage = (next: Language) => {
+    setLanguageState(next);
+    try {
+      window.localStorage.setItem(STORAGE_KEY, next);
+    } catch {
+      // Not remembered, but the change still applies.
+    }
+  };
+
+  const t = (key: TextKey) => dictionary[language][key];
+  return <LanguageContext.Provider value={{ language, setLanguage, t }}>{children}</LanguageContext.Provider>;
+}
+
+export function useLanguage(): LanguageContextValue {
+  const value = useContext(LanguageContext);
+  if (!value) throw new Error("useLanguage must be used inside LanguageProvider");
+  return value;
+}
+
+/** A piece of text in the current language, for use inside server components. */
+export function T({ k }: { k: TextKey }) {
+  return <>{useLanguage().t(k)}</>;
+}
