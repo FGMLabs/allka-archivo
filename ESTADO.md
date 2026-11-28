@@ -9,7 +9,7 @@ Bitácora del proyecto: decisiones, avance y pendientes. Se lee al empezar cada 
 - Fase 0 terminada. La arquitectura se aprobó el 26/11/2026, ya corregida tras una revisión de seguridad independiente.
 - Fase 1 en curso (contratos).
   - Hecho: proyecto Hardhat 3, pruebas automáticas en cada cambio (CI), el token de prueba `TestUSDT0` y los tres contratos (`Prenda`, `Venta` y `Mercado`) con sus tests. Cuatro revisiones independientes: una de `Prenda`, otra de `Venta`, `Mercado` y los tres juntos, una tercera de lo que cambió después y una cuarta de las correcciones de la tercera. Ninguna encontró fallas críticas ni altas; lo que encontraron está corregido o anotado como límite conocido. También están escritas las decisiones que el dueño aprobó el 26/11/2026.
-  - Falta: el despliegue en la testnet de Conflux eSpace, que se hace desde la computadora del dueño.
+  - Desplegado en la testnet de Conflux eSpace el 28/11/2026, desde la computadora del dueño (ver abajo). Falta publicar el código en ConfluxScan, cargar el drop de prueba y la aprobación del dueño.
 
 ## Decisiones tomadas
 
@@ -322,7 +322,22 @@ FGM Labs va a lanzar con Conflux Arena, del 15 al 25/12/2026, la colección Allk
 - Hace falta de Arena: dirección del contrato (y una copia en testnet), código verificado o ABI, bloque de despliegue y confirmación de que es un ERC-721 estándar.
 - Límite: el Genesis también se puede vender fuera del sitio, porque el contrato es de Arena.
 
+## Despliegue en la testnet de Conflux eSpace (28/11/2026)
+
+Lo hizo el dueño desde su computadora con Windows, siguiendo [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md), con una cuenta que usa solo en testnet. Código desplegado: el de la rama `fase-1/contratos` desde el commit `b49023f` (los commits que siguen solo cambian este archivo). Red: Conflux eSpace testnet, ID de cadena 71.
+
+| Contrato | Dirección |
+|---|---|
+| `TestUSDT0` | [`0x6c9398E39B7db291f360f1dd58E0222247DB041B`](https://evmtestnet.confluxscan.org/address/0x6c9398E39B7db291f360f1dd58E0222247DB041B) |
+| `Prenda` | [`0xB547516c3E028b9eF74d17Da0919DCa60C5bB5BF`](https://evmtestnet.confluxscan.org/address/0xB547516c3E028b9eF74d17Da0919DCa60C5bB5BF) |
+| `Venta` | [`0x5eC50edaa37B336dF0C5b609c8a1Bd68FC3B0a8B`](https://evmtestnet.confluxscan.org/address/0x5eC50edaa37B336dF0C5b609c8a1Bd68FC3B0a8B) |
+| `Mercado` | [`0xeD6Db0aF1F92d437D0d4dD2080bC5f9c9FEEB7A0`](https://evmtestnet.confluxscan.org/address/0xeD6Db0aF1F92d437D0d4dD2080bC5f9c9FEEB7A0) |
+
+Ignition terminó con `successfully deployed`, incluidos los dos pasos de configuración (`Prenda.setMinter` para `Venta` y `Prenda.authorizeMarket` para `Mercado`). Las direcciones se copiaron de la captura de pantalla del dueño y coinciden con su suma de control. Todavía no se miraron en ConfluxScan desde el equipo técnico.
+
+Pendiente: publicar el código (`npx hardhat ignition verify chain-71`) y cargar el drop de prueba.
+
 ## Próximos pasos
 
-1. Despliegue en la testnet de Conflux eSpace, desde la computadora del dueño, siguiendo [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md), y verificación en ConfluxScan. Después se anotan acá las cuatro direcciones.
+1. Publicar el código en ConfluxScan y cargar el drop de prueba (pasos 9 y 10 de [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md)).
 2. Aprobación de la Fase 1 por el dueño.
