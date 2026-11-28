@@ -6,14 +6,15 @@ import { useReadContracts } from "wagmi";
 import { prendaAbi } from "@/abi/prenda";
 import { ventaAbi } from "@/abi/venta";
 import { network } from "@/config/network";
-import type { OnChainDrop, OnChainGarment } from "@/lib/sale";
+import { saleStatus, type OnChainDrop, type OnChainGarment, type SaleStatus } from "@/lib/sale";
 
 const REFRESH_MS = 10_000;
 
 /** What the contracts say about each garment of the list and about the drops they are in. Refreshed every 10 s. */
 export function useGarments(tokenIds: number[]) {
   const garmentReads = useReadContracts({
-    contracts: tokenIds.flatMap((tokenId) => [
+    contracts: [
+      ...tokenIds.flatMap((tokenId) => [
       {
         address: network.contracts.venta,
         abi: ventaAbi,
@@ -28,9 +29,19 @@ export function useGarments(tokenIds: number[]) {
         args: [BigInt(tokenId)],
         chainId: network.chain.id,
       } as const,
-    ]),
+      ]),
+      // Last: whether the NFT contract is paused, which stops every purchase.
+      {
+        address: network.contracts.prenda,
+        abi: prendaAbi,
+        functionName: "paused",
+        chainId: network.chain.id,
+      } as const,
+    ],
     query: { refetchInterval: REFRESH_MS },
   });
+  const pausedRead = garmentReads.data?.[2 * tokenIds.length];
+  const paused = pausedRead?.status === "success" ? (pausedRead.result as boolean) : undefined;
 
   const garments = new Map<number, OnChainGarment>();
   tokenIds.forEach((tokenId, i) => {
@@ -41,7 +52,7 @@ export function useGarments(tokenIds: number[]) {
     garments.set(tokenId, { dropId: Number(dropId), price, sold, contentHash, used: used.result as boolean });
   });
 
-  const dropIds = [...new Set([...garments.values()].map((g) => g.dropId).filter((id) => id > 0))].sort();
+  const dropIds = [...new Set([...garments.values()].map((g) => g.dropId).filter((id) => id > 0))].sort((a, b) => a - b);
   const dropReads = useReadContracts({
     contracts: dropIds.map(
       (dropId) =>
@@ -60,18 +71,38 @@ export function useGarments(tokenIds: number[]) {
   dropIds.forEach((dropId, i) => {
     const read = dropReads.data?.[i];
     if (read?.status !== "success") return;
-    const drop = read.result as { earlyStart: number; publicStart: number; closed: boolean; earlyRoot: `0x${string}` };
+    const drop = read.result as {
+      earlyStart: number;
+      publicStart: number;
+      freePeriod: number;
+      feePerPeriod: bigint;
+      closed: boolean;
+      maxFee: bigint;
+      earlyRoot: `0x${string}`;
+    };
     drops.set(dropId, {
       earlyStart: Number(drop.earlyStart),
       publicStart: Number(drop.publicStart),
       closed: drop.closed,
       earlyRoot: drop.earlyRoot,
+      freePeriod: Number(drop.freePeriod),
+      feePerPeriod: drop.feePerPeriod,
+      maxFee: drop.maxFee,
     });
   });
+
+  /** The garment's status, or undefined while something it depends on is still loading. */
+  const statusOf = (tokenId: number, now: number): SaleStatus | undefined => {
+    const garment = garments.get(tokenId);
+    if (!garment || now === 0 || paused === undefined) return undefined;
+    if (garment.dropId > 0 && !drops.has(garment.dropId)) return undefined;
+    return saleStatus(garment, drops.get(garment.dropId), now, paused);
+  };
 
   return {
     garments,
     drops,
+    statusOf,
     isLoading: garmentReads.isLoading || dropReads.isLoading,
     isError: garmentReads.isError || dropReads.isError,
     refetch: () => {

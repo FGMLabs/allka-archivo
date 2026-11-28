@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useConnection, useDisconnect, useReadContracts } from "wagmi";
+import { formatEther } from "viem";
+import { useBalance, useConnection, useDisconnect, useReadContracts } from "wagmi";
 
 import { prendaAbi } from "@/abi/prenda";
 import { testUsdt0Abi } from "@/abi/testUsdt0";
@@ -49,6 +50,7 @@ function Pieces() {
     const read = reads.data?.[i];
     return read?.status === "success" && address && (read.result as string).toLowerCase() === address.toLowerCase();
   });
+  const gas = useBalance({ address, chainId: network.chain.id, query: { enabled: Boolean(address), refetchInterval: 15_000 } });
   const balanceRead = reads.data?.[tokenIds.length];
   const balance = balanceRead?.status === "success" ? (balanceRead.result as bigint) : undefined;
 
@@ -99,7 +101,16 @@ function Pieces() {
           <span className="muted">{t("balance")}</span>
           <span>{balance === undefined ? "…" : `${formatUsd(balance, language)} USDT0`}</span>
         </div>
-        <TestTokenButton onDone={() => void reads.refetch()} />
+        <div className="row small">
+          <span className="muted">{network.chain.nativeCurrency.symbol} (gas)</span>
+          <span>{gas.data === undefined ? "…" : Number(formatEther(gas.data.value)).toLocaleString(language === "es" ? "es-AR" : "en-US", { maximumFractionDigits: 4 })}</span>
+        </div>
+        {gas.data !== undefined && gas.data.value === 0n && network.faucetUrl && (
+          <a href={network.faucetUrl} target="_blank" rel="noreferrer" className="small">
+            {t("faucet")}
+          </a>
+        )}
+        <TestTokenButton disabled={gas.data?.value === 0n} onDone={() => void reads.refetch()} />
         {network.explorerUrl && address && (
           <a href={`${network.explorerUrl}/address/${address}`} target="_blank" rel="noreferrer" className="small">
             {t("seeOnExplorer")}

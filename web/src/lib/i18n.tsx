@@ -26,7 +26,7 @@ const dictionary = {
     step3Title: "Pedila",
     step3Text: "Elegís talle y dirección. Te llega en hasta 20 días.",
     earlyAccess: "ACCESO ANTICIPADO",
-    earlyAccessText: "Holders de $FGM compran antes que nadie en cada drop.",
+    earlyAccessText: "Los holders de $FGM van a poder comprar antes que nadie en los próximos drops.",
     footer: "Hecho por allka · Tecnología FGM Labs · Red Conflux",
     testnetBanner: "RED DE PRUEBA · la plata y las prendas de esta página no son reales",
     size: "TALLE",
@@ -81,6 +81,20 @@ const dictionary = {
     errorNoBalance: "No te alcanza el saldo de USDT0.",
     errorNoAllowance: "Falta autorizar el monto. Tocá AUTORIZAR.",
     errorNoGas: "Te falta CFX para pagar la red (gas).",
+    readError: "No pudimos leer la red. Volvemos a intentar solos en unos segundos.",
+    paused: "PAUSADA",
+    pausedNote: "Las compras están pausadas por un momento. Volvé a intentar más tarde.",
+    errorPaused: "Las compras están pausadas por un momento. Volvé a intentar más tarde.",
+    storageTitle: "GUARDA",
+    storageFree: "Guarda gratis, sin cuota, hasta que la pidas.",
+    storageTerms:
+      "Gratis los primeros {days} días desde la compra. Después, {fee} USDT0 cada 30 días, hasta {max} USDT0 en total. Se paga al pedir la prenda.",
+    noGas: "Te falta CFX de prueba para pagar la comisión de la red (gas).",
+    faucet: "Pedilo gratis en el faucet de Conflux",
+    alreadyYours: "Esta pieza ya es tuya.",
+    slowTx: "La red está tardando más de lo normal. Mirá la operación en el explorador: si se confirma, la pieza aparece en tu archivo.",
+    waitingWallet: "Confirmá en tu billetera…",
+    errorPending: "Tu billetera ya tiene un pedido abierto: abrila y respondé ahí.",
     edition: "PIEZA",
   },
   en: {
@@ -104,7 +118,7 @@ const dictionary = {
     step3Title: "Request it",
     step3Text: "Choose size and address. It arrives within 20 days.",
     earlyAccess: "EARLY ACCESS",
-    earlyAccessText: "$FGM holders buy before anyone else in every drop.",
+    earlyAccessText: "$FGM holders will be able to buy before anyone else in upcoming drops.",
     footer: "Made by allka · Technology by FGM Labs · Conflux network",
     testnetBanner: "TEST NETWORK · the money and garments on this page are not real",
     size: "SIZE",
@@ -159,11 +173,34 @@ const dictionary = {
     errorNoBalance: "Your USDT0 balance is not enough.",
     errorNoAllowance: "The amount is not approved yet. Tap APPROVE.",
     errorNoGas: "You need CFX to pay the network fee (gas).",
+    readError: "We could not read the network. Retrying on our own in a few seconds.",
+    paused: "PAUSED",
+    pausedNote: "Purchases are paused for a moment. Try again later.",
+    errorPaused: "Purchases are paused for a moment. Try again later.",
+    storageTitle: "STORAGE",
+    storageFree: "Free storage, no fee, until you order it.",
+    storageTerms:
+      "Free for the first {days} days after the purchase. Then {fee} USDT0 every 30 days, up to {max} USDT0 in total. Paid when you order the garment.",
+    noGas: "You need some test CFX to pay the network fee (gas).",
+    faucet: "Get it free from the Conflux faucet",
+    alreadyYours: "This piece is already yours.",
+    slowTx: "The network is taking longer than usual. Check the transaction on the explorer: once it is confirmed, the piece shows up in your archive.",
+    waitingWallet: "Confirm in your wallet…",
+    errorPending: "Your wallet already has a request open: open it and answer there.",
     edition: "PIECE",
   },
 } as const;
 
 export type TextKey = keyof (typeof dictionary)["es"];
+
+// Every Spanish text has its English one: a missing key fails the type check.
+const englishIsComplete: Record<TextKey, string> = dictionary.en;
+void englishIsComplete;
+
+/** Puts values into a text: fill("Abre en {time}", { time: "02:00" }). */
+export function fill(text: string, values: Record<string, string>): string {
+  return text.replace(/\{(\w+)\}/g, (match, name: string) => values[name] ?? match);
+}
 
 interface LanguageContextValue {
   language: Language;
@@ -207,9 +244,4 @@ export function useLanguage(): LanguageContextValue {
   const value = useContext(LanguageContext);
   if (!value) throw new Error("useLanguage must be used inside LanguageProvider");
   return value;
-}
-
-/** A piece of text in the current language, for use inside server components. */
-export function T({ k }: { k: TextKey }) {
-  return <>{useLanguage().t(k)}</>;
 }

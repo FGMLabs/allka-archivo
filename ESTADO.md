@@ -10,6 +10,7 @@ Bitácora del proyecto: decisiones, avance y pendientes. Se lee al empezar cada 
 - Fase 1 terminada (contratos). El dueño la aprobó el 28/11/2026. Falta pasar el código a la rama principal (botón **Merge** del pull request #1, lo hace el dueño).
   - Hecho: proyecto Hardhat 3, pruebas automáticas en cada cambio (CI), el token de prueba `TestUSDT0` y los tres contratos (`Prenda`, `Venta` y `Mercado`) con sus tests. Cuatro revisiones independientes: una de `Prenda`, otra de `Venta`, `Mercado` y los tres juntos, una tercera de lo que cambió después y una cuarta de las correcciones de la tercera. Ninguna encontró fallas críticas ni altas; lo que encontraron está corregido o anotado como límite conocido. También están escritas las decisiones que el dueño aprobó el 26/11/2026.
   - Desplegado en la testnet de Conflux eSpace el 28/11/2026, desde la computadora del dueño, con el código publicado en ConfluxScan y un drop de prueba cargado (ver abajo).
+- Fase 2 en curso (sitio), en la rama `fase-2/sitio`. Hay una primera versión que lee los contratos de la testnet: el drop, la página de cada prenda con la compra en USDT0 y "Mi archivo". Falta que el dueño la pruebe desde el celular (ver "Sitio (Fase 2)").
 
 ## Decisiones tomadas
 
@@ -287,6 +288,7 @@ Volver a verificar antes de usarlos. Fecha de la verificación entre paréntesis
 - Decidir si retirar un módulo de venta tiene que ser para siempre, como apagar un Mercado.
 - Tomar las dos decisiones de la cuarta revisión: un tope de tiempo gratis por drop y una salida permanente si USDT0 dejara de funcionar.
 - Revisión legal y contable del modelo, términos y condiciones y política de privacidad.
+- Sitio: un límite de pedidos en el proveedor de hosting y un nodo propio o pago para las lecturas (el límite actual vive en la memoria de cada servidor); una política de seguridad de contenido completa; el texto de las condiciones de guarda revisado por un abogado.
 
 ## Reglas técnicas de este proyecto
 
@@ -316,6 +318,31 @@ Para desplegar en la testnet de Conflux eSpace, paso a paso: [docs/DESPLIEGUE.md
 
 El sitio está en `web/`, con sus propias dependencias: `cd web && npm install && npm run dev`. Cómo probarlo contra una red local y qué variables usa: [web/README.md](web/README.md). Si cambian los contratos, `node scripts/export-abis.mjs` (desde la raíz, después de compilar) copia sus interfaces al sitio.
 
+## Sitio (Fase 2)
+
+Next.js 16 en `web/`, con wagmi y viem, fondo negro y letra pixel según la maqueta que aprobó el dueño. Español e inglés. Lee los contratos de la testnet a través de un relevo propio (`/api/rpc`) que solo deja pasar lecturas a nuestros contratos; las firmas las hace siempre la billetera del comprador.
+
+Qué hay:
+
+- Inicio: el drop actual, con el estado que dice el contrato (cuenta regresiva, en venta, acceso anticipado, pausada, vendida, cerrada) y el precio de cada pieza.
+- Página de cada prenda (`/prenda/101`): fotos (por ahora un recuadro), talle elegido (se guarda solo en ese navegador), precio, condiciones de guarda que fija el contrato, y la compra: conectar billetera, cambiar a la red Conflux, conseguir 50 USDT0 de prueba, autorizar el monto exacto y comprar. Antes de cada firma el sitio le pregunta a la red si la operación pasaría, así la billetera solo se abre para algo que puede funcionar. Si los datos de la página no coinciden con la huella que guarda el contrato, no ofrece comprar.
+- Mi archivo (`/archivo`): las piezas de la billetera conectada, el saldo en USDT0 y en CFX, y los botones PEDIR y REVENDER todavía desactivados (fases 3 y 4).
+
+Revisión independiente del sitio (28/11/2026), por un agente que no había visto el código. Encontró una falla alta y cinco medias; todas corregidas:
+
+1. Alta: el relevo de lecturas se podía saltear poniendo un valor vacío al principio de un pedido múltiple, y así mandar cualquier pedido al nodo. Ahora revisa cada pedido, lo arma de nuevo antes de reenviarlo, solo deja leer nuestros contratos, limita tamaño, tiempo de respuesta y cantidad de pedidos por minuto.
+2. Mientras cargaba, una prenda aparecía un instante como "cerrada" y el inicio como "agotado". Ahora muestra "cargando" y, si la red no responde, un aviso.
+3. Con la huella distinta el sitio avisaba "no la compres" pero dejaba comprar. Ahora no ofrece la compra.
+4. El comprador no veía las condiciones de guarda (en el drop de prueba: 30 días gratis, después 1 USDT0 cada 30 días, hasta 3). Ahora se muestran junto a la compra. **El texto final lo tiene que revisar un abogado.**
+5. Las firmas se pedían sin revisar antes; sin CFX para el gas el error parecía una cancelación. Ahora simula antes de firmar, avisa si falta CFX y enlaza al faucet de Conflux.
+6. Bajas: una compra en curso no se recuperaba al recargar la página, la espera no tenía límite, los precios se redondeaban a dos decimales, faltaban cabeceras de seguridad. Corregidas.
+
+Qué se probó en el equipo técnico, con una red local de Hardhat y el sitio armado para esa red: las páginas responden; un recorrido completo de compra por el relevo del sitio (cuenta regresiva antes de abrir, "todavía no abrió", saldo cero, USDT0 de prueba, autorizar el monto exacto, precio cambiado, compra, la pieza queda en el archivo de quien compró, se pagó exactamente el precio, no queda autorización sobrante, la pieza pasa a "vendida", una segunda persona ve "alguien la compró antes" y compra otra); y los intentos de abuso del relevo, incluido el que encontró la revisión. El sitio también se armó para la testnet real.
+
+Qué no se pudo probar acá: la lectura de la testnet real (el equipo técnico no llega a ese nodo), y tocar los botones con una billetera de verdad en un celular. Eso lo prueba el dueño.
+
+Pendiente del sitio: fotos, videos, descripciones y tabla de talles reales (los carga allka); el catálogo hoy está en el código y en la Fase 4 pasa al panel de administración; ingreso con mail y pago con tarjeta (propuesta del dueño, a aprobar); acceso anticipado con la foto de holders de $FGM; ícono de la pestaña con el logo de allka.
+
 ## Allka Archivo Genesis (Conflux Arena)
 
 FGM Labs va a lanzar con Conflux Arena, del 15 al 25/12/2026, la colección Allka Archivo Genesis: un ERC-721 del contrato "NFT v2" de Arena, sin prenda física. El dueño quiere que se pueda revender en Allka Archivo cuando se lance. Brief: JLAG_Brief_NFT_Genesis_Allka_Archivo (documento del dueño).
@@ -344,4 +371,6 @@ Drop de prueba 1 cargado con `scripts/create-test-drop.ts`: prendas 101, 102 y 1
 
 ## Próximos pasos
 
-1. Fase 2: sitio con drops y compra en USDT0. No espera la respuesta de Conflux sobre el pago con tarjeta: eso va en un módulo de venta aparte, más adelante.
+1. El dueño aprueba la Fase 1 en GitHub: botón **Merge** del pull request #1.
+2. Publicar el sitio en Vercel desde la rama `fase-2/sitio` y que el dueño lo pruebe desde el celular con MetaMask o Fluent: comprar una prenda de prueba y verla en Mi archivo.
+3. Con el ok del dueño a la Fase 2, pasar a la Fase 3 (reventa). El pago con tarjeta y el ingreso con mail van en un módulo de venta aparte, a proponer y aprobar.

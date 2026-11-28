@@ -12,7 +12,7 @@ import { useLanguage, type TextKey } from "@/lib/i18n";
 const FIFTY = 50_000_000n;
 
 /** On test networks only: mints 50 test USDT0 to the connected wallet. */
-export function TestTokenButton({ onDone }: { onDone?: () => void }) {
+export function TestTokenButton({ onDone, disabled = false }: { onDone?: () => void; disabled?: boolean }) {
   const { t } = useLanguage();
   const config = useConfig();
   const { writeContractAsync } = useWriteContract();
@@ -24,7 +24,7 @@ export function TestTokenButton({ onDone }: { onDone?: () => void }) {
       <button
         type="button"
         className="btn btn-ghost btn-block"
-        disabled={busy}
+        disabled={busy || disabled}
         onClick={async () => {
           setBusy(true);
           setError(null);

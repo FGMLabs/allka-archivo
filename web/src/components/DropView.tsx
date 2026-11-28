@@ -6,7 +6,7 @@ import { garmentOf, type CatalogDrop } from "@/catalog";
 import { useGarments, useNow } from "@/hooks/useGarments";
 import { countdown, formatUsd } from "@/lib/format";
 import { useLanguage } from "@/lib/i18n";
-import { saleStatus, type SaleStatus } from "@/lib/sale";
+import type { SaleStatus } from "@/lib/sale";
 
 import { StatusLabel } from "./StatusLabel";
 
@@ -14,21 +14,22 @@ import { StatusLabel } from "./StatusLabel";
 export function DropView({ drop }: { drop: CatalogDrop }) {
   const { t, language } = useLanguage();
   const now = useNow();
-  const { garments, drops } = useGarments(drop.tokenIds);
+  const { garments, statusOf, isError } = useGarments(drop.tokenIds);
 
   const statuses = new Map<number, SaleStatus>();
   for (const tokenId of drop.tokenIds) {
-    const onChain = garments.get(tokenId);
-    if (onChain && now > 0) statuses.set(tokenId, saleStatus(onChain, drops.get(onChain.dropId), now));
+    const status = statusOf(tokenId, now);
+    if (status) statuses.set(tokenId, status);
   }
   const all = [...statuses.values()];
   const loaded = all.length === drop.tokenIds.length;
   const upcoming = all.find((s) => s.kind === "upcoming");
-  const left = all.filter((s) => s.kind === "open" || s.kind === "early" || s.kind === "upcoming").length;
+  const left = all.filter((s) => s.kind === "open" || s.kind === "early" || s.kind === "upcoming" || s.kind === "paused").length;
 
   let headline = "…";
   if (loaded) {
     if (all.some((s) => s.kind === "open")) headline = `${t("onSale")} · ${left} ${t("piecesCount")}`;
+    else if (all.some((s) => s.kind === "paused")) headline = t("paused");
     else if (all.some((s) => s.kind === "early")) headline = `${t("earlyAccess")} · ${left} ${t("piecesCount")}`;
     else if (upcoming && upcoming.kind === "upcoming") headline = `${t("opensIn")} ${countdown(upcoming.opensAt, now)}`;
     else headline = t("soldOut");
@@ -49,6 +50,11 @@ export function DropView({ drop }: { drop: CatalogDrop }) {
         <p className="soft" style={{ margin: 0, maxWidth: 420 }}>
           {t("heroText")}
         </p>
+        {isError && !loaded && (
+          <p className="small soft" role="status" style={{ margin: 0 }}>
+            {t("readError")}
+          </p>
+        )}
         <a href="#piezas" className="btn" style={{ alignSelf: "flex-start" }}>
           {t("seePieces")}
         </a>
@@ -79,7 +85,9 @@ export function DropView({ drop }: { drop: CatalogDrop }) {
                   <StatusLabel status={statuses.get(tokenId)} />
                 </div>
                 <span className="small soft">{garment?.name}</span>
-                <span style={{ fontWeight: 600 }}>{onChain ? `US$ ${formatUsd(onChain.price, language)}` : "…"}</span>
+                <span style={{ fontWeight: 600 }}>
+                  {onChain && onChain.dropId > 0 ? `US$ ${formatUsd(onChain.price, language)}` : "…"}
+                </span>
                 <div className="chips">
                   {garment?.sizes.map((size) => (
                     <span key={size} className="chip">

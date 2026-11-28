@@ -7,9 +7,17 @@ import { network } from "@/config/network";
 import { messageFor } from "@/lib/errors";
 import { useLanguage, type TextKey } from "@/lib/i18n";
 
+/** Some in-app browsers put their wallet on the page a moment after it loads. */
+const LATE_WALLET_MS = 1500;
+
+function walletInPage(): boolean {
+  return typeof window !== "undefined" && "ethereum" in window;
+}
+
 /**
  * Shows its children only once a wallet is connected on the right network. Until then it shows the button that
- * gets there: connect, or switch network.
+ * gets there: connect, then switch network. They are two separate steps, so refusing the network switch does not
+ * undo the connection.
  */
 export function WalletGate({ children }: { children: ReactNode }) {
   const { t } = useLanguage();
@@ -20,10 +28,18 @@ export function WalletGate({ children }: { children: ReactNode }) {
   const [error, setError] = useState<TextKey | null>(null);
 
   useEffect(() => {
-    setHasWallet(typeof window !== "undefined" && "ethereum" in window);
+    const check = () => setHasWallet(walletInPage());
+    check();
+    const timer = setTimeout(check, LATE_WALLET_MS);
+    window.addEventListener("ethereum#initialized", check, { once: true });
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("ethereum#initialized", check);
+    };
   }, []);
 
-  if (status === "reconnecting" || status === "connecting" || hasWallet === null) {
+  // Only the silent reconnection when the page opens shows "loading"; a connection the user started shows the button.
+  if (status === "reconnecting" || hasWallet === null) {
     return <p className="small muted">{t("loading")}</p>;
   }
 
@@ -31,22 +47,26 @@ export function WalletGate({ children }: { children: ReactNode }) {
     if (!hasWallet) return <p className="notice">{t("noWallet")}</p>;
     return (
       <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+        {/* Stays enabled while waiting: if the wallet's window was closed without an answer, tapping again retries. */}
         <button
           type="button"
           className="btn btn-block"
-          disabled={connecting}
           onClick={async () => {
             setError(null);
             try {
-              await connectAsync({ connector: connectors[0], chainId: network.chain.id });
+              await connectAsync({ connector: connectors[0] });
             } catch (e) {
               setError(messageFor(e));
             }
           }}
         >
-          {t("connectWallet")}
+          {connecting ? t("waitingWallet") : t("connectWallet")}
         </button>
-        {error && <p className="small soft" role="alert">{t(error)}</p>}
+        {error && (
+          <p className="small soft" role="alert">
+            {t(error)}
+          </p>
+        )}
       </div>
     );
   }
@@ -67,9 +87,13 @@ export function WalletGate({ children }: { children: ReactNode }) {
             }
           }}
         >
-          {t("switchNetwork")}
+          {switching ? t("waitingWallet") : t("switchNetwork")}
         </button>
-        {error && <p className="small soft" role="alert">{t(error)}</p>}
+        {error && (
+          <p className="small soft" role="alert">
+            {t(error)}
+          </p>
+        )}
       </div>
     );
   }

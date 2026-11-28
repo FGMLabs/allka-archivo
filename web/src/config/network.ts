@@ -16,6 +16,8 @@ export interface Network {
   explorerUrl: string | null;
   /** Whether the test token can be minted from the site. Only on test networks. */
   testToken: boolean;
+  /** Where to get test CFX for gas, on test networks. */
+  faucetUrl: string | null;
   contracts: {
     prenda: Address;
     venta: Address;
@@ -29,6 +31,7 @@ const localChain = defineChain({
   name: "Hardhat local",
   nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 },
   rpcUrls: { default: { http: ["http://127.0.0.1:8545"] } },
+  testnet: true,
 });
 
 const networks: Record<NetworkName, () => Network> = {
@@ -37,7 +40,8 @@ const networks: Record<NetworkName, () => Network> = {
     chain: confluxESpaceTestnet,
     rpcUrl: process.env.RPC_URL ?? confluxESpaceTestnet.rpcUrls.default.http[0],
     explorerUrl: "https://evmtestnet.confluxscan.org",
-    testToken: true,
+    testToken: confluxESpaceTestnet.testnet === true,
+    faucetUrl: "https://efaucet.confluxnetwork.org/",
     contracts: {
       prenda: "0xB547516c3E028b9eF74d17Da0919DCa60C5bB5BF",
       venta: "0x5eC50edaa37B336dF0C5b609c8a1Bd68FC3B0a8B",
@@ -50,7 +54,8 @@ const networks: Record<NetworkName, () => Network> = {
     chain: localChain,
     rpcUrl: process.env.RPC_URL ?? "http://127.0.0.1:8545",
     explorerUrl: null,
-    testToken: true,
+    testToken: localChain.testnet === true,
+    faucetUrl: null,
     contracts: {
       prenda: required(process.env.NEXT_PUBLIC_LOCAL_PRENDA, "NEXT_PUBLIC_LOCAL_PRENDA"),
       venta: required(process.env.NEXT_PUBLIC_LOCAL_VENTA, "NEXT_PUBLIC_LOCAL_VENTA"),
@@ -74,6 +79,11 @@ if (!(selected in networks)) {
 
 /** The deployment this build of the site talks to. */
 export const network: Network = networks[selected]();
+
+// The test-token button must never exist on a network that is not a test network.
+if (network.testToken && network.chain.testnet !== true) {
+  throw new Error(`The test token is enabled on ${network.chain.name}, which is not a test network`);
+}
 
 /** The test token and USDT0 both have 6 decimals. */
 export const TOKEN_DECIMALS = 6;

@@ -21,6 +21,8 @@ export function StatusLabel({ status }: { status: SaleStatus | undefined }) {
           {t("opensIn")} {countdown(status.opensAt, now)}
         </span>
       );
+    case "paused":
+      return <span className="muted">{t("paused")}</span>;
     case "sold":
       return <span className="muted">{t("sold")}</span>;
     case "closed":

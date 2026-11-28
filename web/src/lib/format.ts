@@ -2,10 +2,15 @@ import { formatUnits } from "viem";
 
 import { TOKEN_DECIMALS } from "@/config/network";
 
-/** 5000000 -> "5", 5250000 -> "5,25". */
+/** 5000000 -> "5", 5250000 -> "5,25", 5000001 -> "5,000001": every decimal the token has, never rounded. */
 export function formatUsd(amount: bigint, language: "es" | "en" = "es"): string {
   const value = Number(formatUnits(amount, TOKEN_DECIMALS));
-  return value.toLocaleString(language === "es" ? "es-AR" : "en-US", { maximumFractionDigits: 2 });
+  return value.toLocaleString(language === "es" ? "es-AR" : "en-US", { maximumFractionDigits: TOKEN_DECIMALS });
+}
+
+/** Whole days in a number of seconds, rounded down: 2592000 -> 30. */
+export function days(seconds: number): number {
+  return Math.floor(seconds / 86400);
 }
 
 export function shortAddress(address: string): string {

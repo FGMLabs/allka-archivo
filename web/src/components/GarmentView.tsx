@@ -6,9 +6,8 @@ import { useEffect, useState } from "react";
 import { dropOfGarment, garmentOf } from "@/catalog";
 import { network } from "@/config/network";
 import { useGarments, useNow } from "@/hooks/useGarments";
-import { formatUsd } from "@/lib/format";
-import { useLanguage } from "@/lib/i18n";
-import { saleStatus } from "@/lib/sale";
+import { days, formatUsd } from "@/lib/format";
+import { fill, useLanguage } from "@/lib/i18n";
 
 import { BuyPanel } from "./BuyPanel";
 import { StatusLabel } from "./StatusLabel";
@@ -20,7 +19,7 @@ export function GarmentView({ tokenId }: { tokenId: number }) {
   const now = useNow();
   const garment = garmentOf(tokenId);
   const drop = dropOfGarment(tokenId);
-  const { garments, drops, refetch } = useGarments([tokenId]);
+  const { garments, drops, statusOf, isError, refetch } = useGarments([tokenId]);
   const [size, setSize] = useState<string | null>(null);
 
   useEffect(() => {
@@ -41,8 +40,11 @@ export function GarmentView({ tokenId }: { tokenId: number }) {
   }
 
   const onChain = garments.get(tokenId);
-  const status = onChain && now > 0 ? saleStatus(onChain, drops.get(onChain.dropId), now) : undefined;
-  const verified = onChain ? onChain.contentHash === garment.contentHash : undefined;
+  const status = statusOf(tokenId, now);
+  const listed = onChain !== undefined && onChain.dropId > 0;
+  // The fingerprint the contract keeps for this garment, against the one of the data this page shows.
+  const verified = listed ? onChain.contentHash === garment.contentHash : undefined;
+  const terms = listed ? drops.get(onChain.dropId) : undefined;
 
   const pick = (next: string) => {
     setSize(next);
@@ -79,7 +81,7 @@ export function GarmentView({ tokenId }: { tokenId: number }) {
             {garment.name}
           </h1>
           <span style={{ fontSize: 20, fontWeight: 600 }}>
-            {onChain ? `US$ ${formatUsd(onChain.price, language)}` : "…"}
+            {listed ? `US$ ${formatUsd(onChain.price, language)}` : "…"}
           </span>
 
           <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 6 }}>
@@ -99,12 +101,31 @@ export function GarmentView({ tokenId }: { tokenId: number }) {
             <span className="small muted">{t("sizeNote")}</span>
           </div>
 
-          {onChain && status ? (
+          {terms && (
+            <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+              <span className="pixel small">{t("storageTitle")}</span>
+              <span className="small soft">
+                {terms.feePerPeriod === 0n || terms.maxFee === 0n
+                  ? t("storageFree")
+                  : fill(t("storageTerms"), {
+                      days: String(days(terms.freePeriod)),
+                      fee: formatUsd(terms.feePerPeriod, language),
+                      max: formatUsd(terms.maxFee, language),
+                    })}
+              </span>
+            </div>
+          )}
+
+          {verified === false ? (
+            // The data on this page is not what the contract recorded: buying is not offered.
+            <p className="notice notice-strong">{t("notVerified")}</p>
+          ) : onChain && status ? (
             <BuyPanel tokenId={tokenId} garment={onChain} status={status} onBought={refetch} />
           ) : (
-            <p className="small muted">{t("loading")}</p>
+            <p className="small muted" role="status">
+              {isError ? t("readError") : t("loading")}
+            </p>
           )}
-          {verified === false && <p className="notice notice-strong">{t("notVerified")}</p>}
         </section>
 
         <section className="details" style={{ margin: "0 20px", borderTop: "1px solid var(--line)" }}>

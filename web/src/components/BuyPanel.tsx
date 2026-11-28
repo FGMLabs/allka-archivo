@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
-import { useConfig, useConnection, useReadContracts, useWriteContract } from "wagmi";
-import { waitForTransactionReceipt } from "wagmi/actions";
+import { useEffect, useState } from "react";
+import { useBalance, useConfig, useConnection, useReadContracts, useWriteContract } from "wagmi";
+import { simulateContract, waitForTransactionReceipt } from "wagmi/actions";
 
 import { prendaAbi } from "@/abi/prenda";
 import { testUsdt0Abi } from "@/abi/testUsdt0";
@@ -24,9 +24,36 @@ const buyAbi = [
   ...testUsdt0Abi.filter((entry) => entry.type === "error"),
 ] as const;
 
-type Step = "idle" | "approving" | "buying" | "done";
+type Step = "idle" | "checking" | "approving" | "buying" | "done";
 
-/** Approve the exact price, then buy. Shown under the garment once a wallet is connected on the right network. */
+/** How long to wait for the network to confirm before telling the buyer to look at the explorer. */
+const RECEIPT_TIMEOUT_MS = 180_000;
+/** Below this much CFX (0.01) a new wallet cannot pay the gas of the approval and the purchase. */
+const MIN_GAS = 10_000_000_000_000_000n;
+const PENDING_KEY = "allka-archivo-pending-buy-";
+
+function savePending(tokenId: number, hash: `0x${string}` | null) {
+  try {
+    if (hash) window.sessionStorage.setItem(PENDING_KEY + tokenId, hash);
+    else window.sessionStorage.removeItem(PENDING_KEY + tokenId);
+  } catch {
+    // Not kept across a reload, but the purchase still goes on.
+  }
+}
+
+function loadPending(tokenId: number): `0x${string}` | null {
+  try {
+    const hash = window.sessionStorage.getItem(PENDING_KEY + tokenId);
+    return hash && /^0x[0-9a-fA-F]{64}$/.test(hash) ? (hash as `0x${string}`) : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Approve the exact price, then buy. Before each signature the site asks the network whether it would go through,
+ * so the wallet only opens for an operation that can work. A purchase sent before a reload is picked up again.
+ */
 export function BuyPanel({
   tokenId,
   garment,
@@ -46,7 +73,7 @@ export function BuyPanel({
   const [error, setError] = useState<TextKey | null>(null);
   const [txHash, setTxHash] = useState<`0x${string}` | null>(null);
 
-  const funds = useReadContracts({
+  const reads = useReadContracts({
     contracts: address
       ? ([
           {
@@ -63,44 +90,84 @@ export function BuyPanel({
             args: [address, network.contracts.venta],
             chainId: network.chain.id,
           },
+          {
+            // Fails while nobody has the NFT; once it exists, says whether it is already this wallet's.
+            address: network.contracts.prenda,
+            abi: prendaAbi,
+            functionName: "ownerOf",
+            args: [BigInt(tokenId)],
+            chainId: network.chain.id,
+          },
         ] as const)
       : [],
     query: { enabled: Boolean(address), refetchInterval: 10_000 },
   });
-  const balance = funds.data?.[0]?.status === "success" ? (funds.data[0].result as bigint) : undefined;
-  const allowance = funds.data?.[1]?.status === "success" ? (funds.data[1].result as bigint) : undefined;
+  const gas = useBalance({
+    address,
+    chainId: network.chain.id,
+    query: { enabled: Boolean(address), refetchInterval: 15_000 },
+  });
 
-  if (step === "done") {
-    return (
-      <div className="notice notice-strong" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-        <span>{t("bought")}</span>
-        {txHash && network.explorerUrl && (
-          <a href={`${network.explorerUrl}/tx/${txHash}`} target="_blank" rel="noreferrer" className="small">
-            {t("seeTransaction")}
-          </a>
-        )}
-        <Link href="/archivo" className="btn btn-block">
-          {t("goToArchive")}
-        </Link>
-      </div>
-    );
-  }
+  const balance = reads.data?.[0]?.status === "success" ? (reads.data[0].result as bigint) : undefined;
+  const allowance = reads.data?.[1]?.status === "success" ? (reads.data[1].result as bigint) : undefined;
+  const owner = reads.data?.[2]?.status === "success" ? (reads.data[2].result as string) : undefined;
+  const mine = Boolean(address && owner && owner.toLowerCase() === address.toLowerCase());
 
-  if (status.kind === "sold" || status.kind === "closed" || status.kind === "notListed") {
-    return <p className="notice">{t("soldOrClosed")}</p>;
-  }
-  if (status.kind === "upcoming") return <p className="notice">{t("notOpenYet")}</p>;
-  if (status.kind === "early") return <p className="notice">{t("earlyWindow")}</p>;
+  // A purchase sent before the page was reloaded: wait for it again instead of offering to buy twice.
+  useEffect(() => {
+    const pending = loadPending(tokenId);
+    if (!pending) return;
+    let cancelled = false;
+    setTxHash(pending);
+    setStep("buying");
+    waitForTransactionReceipt(config, { hash: pending, chainId: network.chain.id, timeout: RECEIPT_TIMEOUT_MS })
+      .then(() => {
+        if (cancelled) return;
+        savePending(tokenId, null);
+        setStep("done");
+        onBought();
+      })
+      .catch((e) => {
+        if (cancelled) return;
+        if (messageFor(e) !== "slowTx") savePending(tokenId, null);
+        setError(messageFor(e));
+        setStep("idle");
+        void reads.refetch();
+      });
+    return () => {
+      cancelled = true;
+    };
+    // Only when the page opens for this garment.
+  }, [tokenId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const price = garment.price;
-  const enough = balance !== undefined && balance >= price;
-  const approved = allowance !== undefined && allowance >= price;
-  const busy = step === "approving" || step === "buying";
+  const busy = step === "checking" || step === "approving" || step === "buying";
+  const explorerLink = txHash && network.explorerUrl && (
+    <a href={`${network.explorerUrl}/tx/${txHash}`} target="_blank" rel="noreferrer" className="small">
+      {t("seeTransaction")}
+    </a>
+  );
+  const errorLine = error && (
+    <p className="small soft" role="alert" style={{ margin: 0 }}>
+      {t(error)}
+    </p>
+  );
 
   async function approve() {
+    if (!address) return;
     setError(null);
-    setStep("approving");
+    setTxHash(null);
+    setStep("checking");
     try {
+      await simulateContract(config, {
+        address: network.contracts.paymentToken,
+        abi: testUsdt0Abi,
+        functionName: "approve",
+        args: [network.contracts.venta, price],
+        account: address,
+        chainId: network.chain.id,
+      });
+      setStep("approving");
       const hash = await writeContractAsync({
         address: network.contracts.paymentToken,
         abi: testUsdt0Abi,
@@ -108,8 +175,9 @@ export function BuyPanel({
         args: [network.contracts.venta, price],
         chainId: network.chain.id,
       });
-      await waitForTransactionReceipt(config, { hash, chainId: network.chain.id });
-      await funds.refetch();
+      setTxHash(hash);
+      await waitForTransactionReceipt(config, { hash, chainId: network.chain.id, timeout: RECEIPT_TIMEOUT_MS });
+      await reads.refetch();
     } catch (e) {
       setError(messageFor(e));
     } finally {
@@ -118,27 +186,95 @@ export function BuyPanel({
   }
 
   async function buy() {
+    if (!address) return;
     setError(null);
-    setStep("buying");
+    setTxHash(null);
+    setStep("checking");
+    // The drop the buyer saw and the price they expect: if either changed, the contract refuses.
+    const args = [BigInt(tokenId), garment.dropId, price, []] as const;
     try {
+      await simulateContract(config, {
+        address: network.contracts.venta,
+        abi: buyAbi,
+        functionName: "buy",
+        args,
+        account: address,
+        chainId: network.chain.id,
+      });
+      setStep("buying");
       const hash = await writeContractAsync({
         address: network.contracts.venta,
         abi: buyAbi,
         functionName: "buy",
-        // The drop the buyer saw and the price they expect: if either changed, the contract refuses.
-        args: [BigInt(tokenId), garment.dropId, price, []],
+        args,
         chainId: network.chain.id,
       });
       setTxHash(hash);
-      const receipt = await waitForTransactionReceipt(config, { hash, chainId: network.chain.id });
-      if (receipt.status !== "success") throw new Error("reverted");
+      savePending(tokenId, hash);
+      await waitForTransactionReceipt(config, { hash, chainId: network.chain.id, timeout: RECEIPT_TIMEOUT_MS });
+      savePending(tokenId, null);
       setStep("done");
       onBought();
     } catch (e) {
-      setError(messageFor(e));
+      const message = messageFor(e);
+      // A purchase that is only slow stays saved, so a reload keeps waiting for it.
+      if (message !== "slowTx") savePending(tokenId, null);
+      setError(message);
       setStep("idle");
+      void reads.refetch();
     }
   }
+
+  // 1. Bought, now or before.
+  if (step === "done" || mine) {
+    return (
+      <div className="notice notice-strong" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+        <span>{step === "done" ? t("bought") : t("alreadyYours")}</span>
+        {explorerLink}
+        <Link href="/archivo" className="btn btn-block">
+          {t("goToArchive")}
+        </Link>
+      </div>
+    );
+  }
+
+  // 2. Something in progress, whatever the refreshed status says meanwhile.
+  if (busy) {
+    return (
+      <div className="notice" role="status" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+        <span>{step === "checking" ? t("loading") : txHash ? t("waiting") : t("waitingWallet")}</span>
+        {explorerLink}
+      </div>
+    );
+  }
+
+  // 3. Not on sale right now.
+  const notice =
+    status.kind === "sold" || status.kind === "closed" || status.kind === "notListed"
+      ? t("soldOrClosed")
+      : status.kind === "upcoming"
+        ? t("notOpenYet")
+        : status.kind === "early"
+          ? t("earlyWindow")
+          : status.kind === "paused"
+            ? t("pausedNote")
+            : null;
+  if (notice) {
+    return (
+      <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+        <p className="notice" style={{ margin: 0 }}>
+          {notice}
+        </p>
+        {errorLine}
+        {error === "slowTx" && explorerLink}
+      </div>
+    );
+  }
+
+  // 4. On sale: connect, then money, then approve, then buy.
+  const enough = balance !== undefined && balance >= price;
+  const approved = allowance !== undefined && allowance >= price;
+  const noGas = gas.data !== undefined && gas.data.value < MIN_GAS;
 
   return (
     <WalletGate>
@@ -147,18 +283,28 @@ export function BuyPanel({
           <span className="muted">{t("balance")}</span>
           <span>{balance === undefined ? "…" : `${formatUsd(balance, language)} USDT0`}</span>
         </div>
+        {noGas && (
+          <p className="small soft" style={{ margin: 0 }}>
+            {t("noGas")}{" "}
+            {network.faucetUrl && (
+              <a href={network.faucetUrl} target="_blank" rel="noreferrer">
+                {t("faucet")}
+              </a>
+            )}
+          </p>
+        )}
         {balance !== undefined && !enough && (
           <>
             <p className="small soft" style={{ margin: 0 }}>
               {t("notEnough")}
             </p>
-            <TestTokenButton onDone={() => void funds.refetch()} />
+            <TestTokenButton disabled={noGas} onDone={() => void reads.refetch()} />
           </>
         )}
         {enough && !approved && (
           <>
-            <button type="button" className="btn btn-block" disabled={busy} onClick={approve}>
-              {step === "approving" ? t("waiting") : `${t("approve")} ${formatUsd(price, language)} USDT0`}
+            <button type="button" className="btn btn-block" disabled={noGas} onClick={approve}>
+              {`${t("approve")} ${formatUsd(price, language)} USDT0`}
             </button>
             <p className="small muted" style={{ margin: 0 }}>
               {t("approveNote")}
@@ -166,15 +312,12 @@ export function BuyPanel({
           </>
         )}
         {enough && approved && (
-          <button type="button" className="btn btn-block" disabled={busy} onClick={buy}>
-            {step === "buying" ? t("waiting") : `${t("buy")} · US$ ${formatUsd(price, language)}`}
+          <button type="button" className="btn btn-block" disabled={noGas} onClick={buy}>
+            {`${t("buy")} · US$ ${formatUsd(price, language)}`}
           </button>
         )}
-        {error && (
-          <p className="small soft" role="alert" style={{ margin: 0 }}>
-            {t(error)}
-          </p>
-        )}
+        {errorLine}
+        {error === "slowTx" && explorerLink}
       </div>
     </WalletGate>
   );
