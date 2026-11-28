@@ -44,5 +44,7 @@ await publicClient.waitForTransactionReceipt({ hash });
 console.log(`Drop ${dropsSoFar + 1} loaded in the sale contract ${venta.address}`);
 console.log(`  garments: ${items.map((item) => item.tokenId).join(", ")}`);
 console.log(`  price of each: ${PRICE} units (5 test USDT0)`);
-console.log(`  opens at: ${new Date(start * 1000).toLocaleString()} (${start})`);
+const opensAt = new Date(start * 1000);
+const buenosAires = opensAt.toLocaleString("es-AR", { timeZone: "America/Argentina/Buenos_Aires", hour12: false });
+console.log(`  opens at: ${buenosAires} (Buenos Aires), ${opensAt.toISOString()} (UTC), ${start}`);
 console.log(`  transaction: ${hash}`);
