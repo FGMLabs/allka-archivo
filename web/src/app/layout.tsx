@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 
-import "@fontsource/silkscreen/400.css";
+import "@fontsource-variable/archivo/wdth.css";
 import "@fontsource/ibm-plex-mono/400.css";
 import "@fontsource/ibm-plex-mono/600.css";
 import "./globals.css";

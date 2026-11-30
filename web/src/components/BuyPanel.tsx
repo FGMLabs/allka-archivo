@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { useBalance, useConfig, useConnection, useReadContracts, useWriteContract } from "wagmi";
+import { useBalance, useConfig, useReadContracts, useWriteContract } from "wagmi";
 import { simulateContract, waitForTransactionReceipt } from "wagmi/actions";
 
 import { prendaAbi } from "@/abi/prenda";
@@ -16,6 +16,7 @@ import type { OnChainGarment, SaleStatus } from "@/lib/sale";
 
 import { TestTokenButton } from "./TestTokenButton";
 import { WalletGate } from "./WalletGate";
+import { useWallet } from "@/lib/wallet";
 
 /** The sale contract's ABI plus the errors of the contracts it calls, so that every refusal can be explained. */
 const buyAbi = [
@@ -63,7 +64,7 @@ export function BuyPanel({
 }) {
   const { t, language } = useLanguage();
   const config = useConfig();
-  const { address } = useConnection();
+  const { address } = useWallet();
   const { writeContractAsync } = useWriteContract();
   const [step, setStep] = useState<Step>("idle");
   const [error, setError] = useState<TextKey | null>(null);

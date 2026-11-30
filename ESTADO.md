@@ -347,6 +347,17 @@ Revisado en el Chrome del dueño contra la testnet real: el inicio muestra el dr
 
 Qué falta probar: tocar los botones con una billetera de verdad en un celular. Eso lo prueba el dueño.
 
+Cambios pedidos por el dueño el 30/11/2026, en la misma Fase 2:
+
+- Estilo: deja la letra pixel. Ahora es "streetwear": fondo negro, letra Archivo gruesa y angosta en mayúsculas para títulos y botones, y letra monoespaciada chica para los detalles.
+- Mi archivo pasa a tener arriba el avatar y el nick, y dos pestañas: MI ARMARIO (las piezas de la billetera, con VESTIR / SACAR, y PEDIR y REVENDER todavía apagados) y PERFIL (nick, acuñar el nick gratis todavía apagado, y la billetera). El avatar es un muñeco 3D base hecho con formas simples (three.js) que se gira con el dedo y se pone la pieza elegida; lo reemplazan los personajes de allka cuando estén. Cada prenda del catálogo tiene un "look" para el avatar (tipo y colores) hasta que tenga su modelo 3D.
+- El nick y la pieza puesta se guardan solo en ese celular (decisión del dueño para esta prueba); con las cuentas con mail pasan a la cuenta.
+- Se corrigió una falla que existía desde antes: al abrir una página con la billetera ya conectada, partes de la página no coincidían con lo que mandaba el servidor (error de React). Ahora todo lo que depende de la billetera espera a ese momento.
+
+Prueba nueva: `web/tests/ui_walkthrough.py` recorre el sitio como un comprador en pantalla de celular, con una billetera simulada conectada a la red local: conectar, USDT0 de prueba, autorizar, comprar, ver la pieza en el armario, vestir al muñeco, poner un nick, recargar. Pasa entera y sin errores en la página.
+
+Aviso de MetaMask: al conectar en `allka-archivo.vercel.app`, MetaMask muestra "Continúa bajo tu propio riesgo" (posible phishing). El sitio no está en la lista pública de MetaMask; es su detección automática. Propuesto: dirección propia `archivo.allka.com.ar` (el dominio ya se administra en Vercel) y pedido de revisión a MetaMask. Pendiente el ok del dueño. No se anuncia el sitio mientras salga el aviso.
+
 Pendiente del sitio: fotos, videos, descripciones y tabla de talles reales (los carga allka); el catálogo hoy está en el código y en la Fase 4 pasa al panel de administración; ingreso con mail y pago con tarjeta (propuesta del dueño, a aprobar); acceso anticipado con la foto de holders de $FGM; ícono de la pestaña con el logo de allka.
 
 ## Allka Archivo Genesis (Conflux Arena)

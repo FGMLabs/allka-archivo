@@ -42,7 +42,7 @@ export function DropView({ drop }: { drop: CatalogDrop }) {
           <span className="dot" />
           <span>{headline}</span>
         </div>
-        <h1 className="pixel">
+        <h1 className="display">
           {drop.title.split(" ")[0]}
           <br />
           {drop.title.split(" ")[1]}
@@ -62,7 +62,7 @@ export function DropView({ drop }: { drop: CatalogDrop }) {
 
       <section id="piezas" className="section" style={{ display: "flex", flexDirection: "column", gap: 16 }}>
         <div className="row">
-          <h2 className="pixel" style={{ margin: 0, fontSize: 18 }}>
+          <h2 className="display" style={{ margin: 0, fontSize: 18 }}>
             {t("pieces")}
           </h2>
           <span className="small muted">{t("payWith")}</span>
@@ -78,7 +78,7 @@ export function DropView({ drop }: { drop: CatalogDrop }) {
                     [foto]
                   </span>
                 </div>
-                <div className="row pixel" style={{ fontSize: 12 }}>
+                <div className="row display" style={{ fontSize: 12 }}>
                   <span>
                     {t("edition")} {tokenId}
                   </span>

@@ -1,13 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { useConfig, useConnection, useWriteContract } from "wagmi";
+import { useConfig, useWriteContract } from "wagmi";
 import { simulateContract, waitForTransactionReceipt } from "wagmi/actions";
 
 import { testUsdt0Abi } from "@/abi/testUsdt0";
 import { network, RECEIPT_TIMEOUT_MS } from "@/config/network";
 import { messageFor } from "@/lib/errors";
 import { useLanguage, type TextKey } from "@/lib/i18n";
+import { useWallet } from "@/lib/wallet";
 
 const FIFTY = 50_000_000n;
 
@@ -15,7 +16,7 @@ const FIFTY = 50_000_000n;
 export function TestTokenButton({ onDone, disabled = false }: { onDone?: () => void; disabled?: boolean }) {
   const { t } = useLanguage();
   const config = useConfig();
-  const { address } = useConnection();
+  const { address } = useWallet();
   const { writeContractAsync } = useWriteContract();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<TextKey | null>(null);

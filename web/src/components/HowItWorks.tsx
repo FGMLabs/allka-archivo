@@ -13,12 +13,12 @@ export function HowItWorks() {
   return (
     <>
       <section className="box steps">
-        <h2 className="pixel" style={{ margin: 0, fontSize: 18 }}>
+        <h2 className="display" style={{ margin: 0, fontSize: 18 }}>
           {t("howItWorks")}
         </h2>
         {steps.map(([n, title, text]) => (
           <div key={n}>
-            <span className="pixel" style={{ fontSize: 20 }}>
+            <span className="display" style={{ fontSize: 20 }}>
               {n}
             </span>
             <div>
@@ -30,7 +30,7 @@ export function HowItWorks() {
         ))}
       </section>
       <section className="section" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-        <div className="status pixel" style={{ color: "#fff" }}>
+        <div className="status display" style={{ color: "#fff" }}>
           <span className="dot dot-hollow" />
           <span>{t("earlyAccess")}</span>
         </div>

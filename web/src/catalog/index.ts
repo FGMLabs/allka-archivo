@@ -7,11 +7,21 @@ import { network, type NetworkName } from "@/config/network";
  * garments each drop has. Price, opening time, whether a garment was sold and who holds it always come from the
  * contracts. In phase 4 this moves to the server's database and is loaded from the administration panel.
  */
+/** How a garment looks on the avatar, until each piece has its own 3D model. */
+export interface AvatarLook {
+  kind: "hoodie" | "tee" | "jacket";
+  /** Main color of the fabric. */
+  color: string;
+  /** Color of the print, cuffs and details. */
+  accent: string;
+}
+
 export interface Garment {
   tokenId: number;
   name: string;
   description: string;
   sizes: string[];
+  look: AvatarLook;
   /** Fingerprint recorded in the sale contract. The site shows the garment as verified only if both match. */
   contentHash: Hex;
 }
@@ -27,6 +37,13 @@ interface Catalog {
   garments: Record<number, Garment>;
 }
 
+// Test looks, one per garment of a drop: a black hoodie, a white tee and a red jacket.
+const TEST_LOOKS: AvatarLook[] = [
+  { kind: "hoodie", color: "#111111", accent: "#f2f2f2" },
+  { kind: "tee", color: "#ededed", accent: "#111111" },
+  { kind: "jacket", color: "#8f1d1d", accent: "#e6e6e6" },
+];
+
 /** The garments of the test drops loaded with scripts/create-test-drop.ts, which use this fingerprint. */
 function testGarment(tokenId: number): Garment {
   return {
@@ -34,6 +51,7 @@ function testGarment(tokenId: number): Garment {
     name: `Prenda de prueba ${tokenId}`,
     description: "Prenda de prueba de la testnet. Todavía no es una pieza real de allka.",
     sizes: ["S", "M", "L", "XL"],
+    look: TEST_LOOKS[(tokenId - 1) % 100 % TEST_LOOKS.length],
     contentHash: keccak256(toHex(`test garment ${tokenId}`)),
   };
 }

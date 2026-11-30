@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import { useConnect, useConnection, useSwitchChain } from "wagmi";
+import { useConnect, useSwitchChain } from "wagmi";
 
 import { network } from "@/config/network";
 import { messageFor } from "@/lib/errors";
 import { useLanguage, type TextKey } from "@/lib/i18n";
+import { useWallet } from "@/lib/wallet";
 
 /** Some in-app browsers put their wallet on the page a moment after it loads. */
 const LATE_WALLET_MS = 1500;
@@ -21,7 +22,7 @@ function walletInPage(): boolean {
  */
 export function WalletGate({ children }: { children: ReactNode }) {
   const { t } = useLanguage();
-  const { address, chainId, status } = useConnection();
+  const { address, chainId, status } = useWallet();
   const { connectors, connectAsync, isPending: connecting } = useConnect();
   const { switchChainAsync, isPending: switching } = useSwitchChain();
   const [hasWallet, setHasWallet] = useState<boolean | null>(null);

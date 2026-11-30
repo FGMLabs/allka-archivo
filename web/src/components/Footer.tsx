@@ -7,7 +7,7 @@ export function Footer() {
   const { t } = useLanguage();
   return (
     <footer className="footer">
-      <span className="pixel" style={{ fontSize: 12, color: "#fff" }}>
+      <span className="display" style={{ fontSize: 12, color: "#fff" }}>
         ALLKA ARCHIVO
       </span>
       <span>{t("footer")}</span>

@@ -62,7 +62,7 @@ export function GarmentView({ tokenId }: { tokenId: number }) {
           <Link href="/" className="small muted" style={{ textDecoration: "none" }}>
             {t("back")}
           </Link>
-          <span className="pixel small">{drop?.title}</span>
+          <span className="display small">{drop?.title}</span>
         </div>
         <div className="gallery scan">
           <span className="small muted">[foto y video]</span>
@@ -71,13 +71,13 @@ export function GarmentView({ tokenId }: { tokenId: number }) {
 
       <div>
         <section className="section" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-          <div className="row pixel small muted">
+          <div className="row display small muted">
             <span>
               {t("edition")} {tokenId}
             </span>
             <StatusLabel status={status} />
           </div>
-          <h1 className="pixel" style={{ margin: 0, fontSize: 28, lineHeight: 1.1 }}>
+          <h1 className="display" style={{ margin: 0, fontSize: 28, lineHeight: 1.1 }}>
             {garment.name}
           </h1>
           <span style={{ fontSize: 20, fontWeight: 600 }}>
@@ -86,7 +86,7 @@ export function GarmentView({ tokenId }: { tokenId: number }) {
 
           <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 6 }}>
             <div className="row">
-              <span className="pixel small">{t("size")}</span>
+              <span className="display small">{t("size")}</span>
               <a href="#guia" className="small soft">
                 {t("sizeGuide")}
               </a>
@@ -103,7 +103,7 @@ export function GarmentView({ tokenId }: { tokenId: number }) {
 
           {terms && (
             <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-              <span className="pixel small">{t("storageTitle")}</span>
+              <span className="display small">{t("storageTitle")}</span>
               <span className="small soft">
                 {terms.feePerPeriod === 0n || terms.maxFee === 0n
                   ? t("storageFree")
@@ -130,19 +130,19 @@ export function GarmentView({ tokenId }: { tokenId: number }) {
 
         <section className="details" style={{ margin: "0 20px", borderTop: "1px solid var(--line)" }}>
           <div>
-            <span className="pixel small">{t("thePiece")}</span>
+            <span className="display small">{t("thePiece")}</span>
             <span className="soft">{garment.description}</span>
           </div>
           <div id="guia">
-            <span className="pixel small">{t("sizeGuide").toUpperCase()}</span>
+            <span className="display small">{t("sizeGuide").toUpperCase()}</span>
             <span className="soft">[Medidas en cm por talle]</span>
           </div>
           <div>
-            <span className="pixel small">{t("delivery")}</span>
+            <span className="display small">{t("delivery")}</span>
             <span className="soft">{t("deliveryText")}</span>
           </div>
           <div>
-            <span className="pixel small">{t("certificate")}</span>
+            <span className="display small">{t("certificate")}</span>
             <span className="soft">{t("certificateText")}</span>
             {verified && <span className="small">{t("verified")}</span>}
             {network.explorerUrl && (
