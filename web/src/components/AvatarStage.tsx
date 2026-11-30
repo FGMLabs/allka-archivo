@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 
@@ -10,17 +10,36 @@ import type { AvatarLook } from "@/catalog";
  * A base 3D doll that wears the chosen piece. It is a stand-in made of simple shapes until allka's characters exist:
  * then each character and each garment comes as its own 3D model. Turn it with a finger; it turns slowly on its own.
  */
-export default function AvatarStage({ look, hint }: { look: AvatarLook | null; hint: string }) {
+export default function AvatarStage({
+  look,
+  hint,
+  unsupported,
+}: {
+  look: AvatarLook | null;
+  hint: string;
+  /** Shown instead of the doll when this phone or browser cannot draw 3D. */
+  unsupported: string;
+}) {
   const holder = useRef<HTMLDivElement>(null);
   const outfit = useRef<THREE.Group | null>(null);
+  // Set when something changed and the next frame must be drawn.
+  const dirty = useRef(true);
+  const [failed, setFailed] = useState(false);
 
   // The scene, built once.
   useEffect(() => {
     const element = holder.current;
     if (!element) return;
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    let renderer: THREE.WebGLRenderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    } catch {
+      // Old phones, blocked WebGL or a lost graphics context: the rest of the page keeps working.
+      setFailed(true);
+      return;
+    }
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     element.appendChild(renderer.domElement);
 
@@ -56,14 +75,16 @@ export default function AvatarStage({ look, hint }: { look: AvatarLook | null; h
     controls.enablePan = false;
     controls.enableZoom = false;
     controls.enableDamping = true;
-    controls.minPolarAngle = Math.PI * 0.3;
-    controls.maxPolarAngle = Math.PI * 0.55;
+    // It only turns around: an up or down swipe scrolls the page instead.
+    controls.minPolarAngle = Math.PI * 0.46;
+    controls.maxPolarAngle = Math.PI * 0.46;
     controls.autoRotate = true;
     controls.autoRotateSpeed = 1.2;
     const stopSpinning = () => {
       controls.autoRotate = false;
     };
     controls.addEventListener("start", stopSpinning);
+    renderer.domElement.style.touchAction = "pan-y";
 
     const resize = () => {
       const { clientWidth, clientHeight } = element;
@@ -71,15 +92,28 @@ export default function AvatarStage({ look, hint }: { look: AvatarLook | null; h
       renderer.setSize(clientWidth, clientHeight, false);
       camera.aspect = clientWidth / clientHeight;
       camera.updateProjectionMatrix();
+      dirty.current = true;
     };
     resize();
     const observer = new ResizeObserver(resize);
     observer.observe(element);
 
+    // Draws only while the doll is on screen, and only frames where something moved or changed.
+    let visible = true;
+    const sight = new IntersectionObserver(([entry]) => {
+      visible = entry?.isIntersecting ?? true;
+    });
+    sight.observe(element);
+
     let frame = 0;
     const loop = () => {
-      controls.update();
-      renderer.render(scene, camera);
+      if (visible) {
+        const moved = controls.update();
+        if (moved || dirty.current) {
+          renderer.render(scene, camera);
+          dirty.current = false;
+        }
+      }
       frame = requestAnimationFrame(loop);
     };
     loop();
@@ -87,10 +121,13 @@ export default function AvatarStage({ look, hint }: { look: AvatarLook | null; h
     return () => {
       cancelAnimationFrame(frame);
       observer.disconnect();
+      sight.disconnect();
       controls.removeEventListener("start", stopSpinning);
       controls.dispose();
       disposeTree(scene);
       renderer.dispose();
+      // Browsers allow only a few 3D contexts at once: give this one back now.
+      renderer.forceContextLoss();
       renderer.domElement.remove();
       outfit.current = null;
     };
@@ -102,12 +139,19 @@ export default function AvatarStage({ look, hint }: { look: AvatarLook | null; h
     if (!clothes) return;
     disposeTree(clothes);
     clothes.clear();
-    if (look) clothes.add(buildGarment(look));
+    if (look) clothes.add(buildGarment(look, () => (dirty.current = true)));
+    dirty.current = true;
   }, [look]);
 
   return (
     <div ref={holder} className="avatar-stage">
-      <span className="avatar-hint">{hint}</span>
+      {failed ? (
+        <span className="avatar-hint" style={{ top: 12, bottom: "auto" }}>
+          {unsupported}
+        </span>
+      ) : (
+        <span className="avatar-hint">{hint}</span>
+      )}
     </div>
   );
 }
@@ -165,7 +209,7 @@ function buildDoll(): THREE.Group {
 }
 
 /** One garment over the doll's body: a body, sleeves and the details of its kind, with an "allka" print. */
-function buildGarment(look: AvatarLook): THREE.Group {
+function buildGarment(look: AvatarLook, redraw: () => void): THREE.Group {
   const garment = new THREE.Group();
   const fabric = look.color;
 
@@ -211,7 +255,7 @@ function buildGarment(look: AvatarLook): THREE.Group {
   // The print on the chest (on the jacket, to one side of the zip).
   const print = new THREE.Mesh(
     new THREE.PlaneGeometry(0.34, 0.12),
-    new THREE.MeshBasicMaterial({ map: printTexture(look.accent), transparent: true }),
+    new THREE.MeshBasicMaterial({ map: printTexture(look.accent, redraw), transparent: true }),
   );
   print.position.set(look.kind === "jacket" ? 0.14 : 0, 1.22, 0.33);
   print.scale.setScalar(look.kind === "jacket" ? 0.55 : 1);
@@ -220,20 +264,43 @@ function buildGarment(look: AvatarLook): THREE.Group {
   return garment;
 }
 
-function printTexture(color: string): THREE.CanvasTexture {
+const PRINT_FONT = '800 150px "Archivo Variable", "Arial Narrow", Arial, sans-serif';
+
+/** The "allka" print. Drawn at once, and again when the brand font finishes loading. */
+function printTexture(color: string, redraw: () => void): THREE.CanvasTexture {
   const canvas = document.createElement("canvas");
   canvas.width = 512;
   canvas.height = 180;
-  const context = canvas.getContext("2d");
-  if (context) {
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+
+  const draw = () => {
+    const context = canvas.getContext("2d");
+    if (!context) return;
+    context.clearRect(0, 0, canvas.width, canvas.height);
     context.fillStyle = color;
-    context.font = '800 150px "Archivo Variable", "Arial Narrow", Arial, sans-serif';
+    context.font = PRINT_FONT;
     context.textAlign = "center";
     context.textBaseline = "middle";
     context.fillText("allka", 256, 96);
+  };
+  draw();
+
+  let disposed = false;
+  texture.addEventListener("dispose", () => {
+    disposed = true;
+  });
+  if (!document.fonts.check(PRINT_FONT)) {
+    document.fonts
+      .load(PRINT_FONT)
+      .then(() => {
+        if (disposed) return;
+        draw();
+        texture.needsUpdate = true;
+        redraw();
+      })
+      .catch(() => {});
   }
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
   return texture;
 }
 

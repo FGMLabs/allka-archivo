@@ -25,5 +25,17 @@ export function useWallet() {
   const connection = useConnection();
   const hydrated = useHydrated();
   if (hydrated) return connection;
-  return { ...connection, address: undefined, chainId: undefined, status: "reconnecting" as const };
+  return {
+    ...connection,
+    address: undefined,
+    addresses: undefined,
+    chain: undefined,
+    chainId: undefined,
+    connector: undefined,
+    isConnected: false,
+    isConnecting: false,
+    isDisconnected: false,
+    isReconnecting: true,
+    status: "reconnecting" as const,
+  };
 }

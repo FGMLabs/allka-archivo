@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { Component, useEffect, useState, type ReactNode } from "react";
 import { formatEther } from "viem";
 import { useBalance, useDisconnect, useReadContracts } from "wagmi";
 
@@ -19,6 +19,17 @@ import { WalletGate } from "./WalletGate";
 import { useWallet } from "@/lib/wallet";
 
 const tokenIds = Object.keys(catalog.garments).map(Number);
+
+/** If the 3D part fails (its code did not download, or the browser broke it), only the doll's box shows a message. */
+class AvatarBoundary extends Component<{ fallback: ReactNode; children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  render() {
+    return this.state.failed ? this.props.fallback : this.props.children;
+  }
+}
 
 /** The 3D doll is only loaded on this page, and only in the browser. */
 const AvatarStage = dynamic(() => import("./AvatarStage"), {
@@ -99,22 +110,22 @@ function Archive() {
     <>
       <section className="section" style={{ display: "flex", flexDirection: "column", gap: 12, paddingBottom: 16 }}>
         <div className="row">
-          <h1 className="display" style={{ margin: 0, fontSize: 44 }}>
-            {nick ?? t("noNick")}
-          </h1>
+          <h1 className="display nick">{nick ?? t("noNick")}</h1>
           <span className="small muted">
             {reads.isLoading || readFailed ? t("loading") : `${owned.length} ${owned.length === 1 ? t("pieceOne") : t("piecesCount")}`}
           </span>
         </div>
-        <AvatarStage look={look} hint={t("avatarHint")} />
+        <AvatarBoundary fallback={<div className="avatar-stage"><span className="avatar-hint">{t("avatarUnsupported")}</span></div>}>
+          <AvatarStage look={look} hint={t("avatarHint")} unsupported={t("avatarUnsupported")} />
+        </AvatarBoundary>
         <span className="small muted">
           {wornNow === null ? t("baseDoll") : `${t("wearing")}: ${garmentOf(wornNow)?.name}`}
         </span>
       </section>
 
-      <div className="tabs" role="tablist">
+      <div className="tabs">
         {(["wardrobe", "profile"] as const).map((key) => (
-          <button key={key} type="button" role="tab" className="tab" aria-selected={tab === key} onClick={() => setTab(key)}>
+          <button key={key} type="button" className="tab" aria-pressed={tab === key} onClick={() => setTab(key)}>
             {key === "wardrobe" ? t("wardrobe") : t("profile")}
           </button>
         ))}
@@ -189,7 +200,7 @@ function Archive() {
                 autoComplete="off"
                 spellCheck={false}
                 placeholder={t("nickPlaceholder")}
-                onChange={(event) => setDraft(event.target.value.trim())}
+                onChange={(event) => setDraft(event.target.value.normalize("NFC").trim())}
               />
               <button type="submit" className="btn" disabled={!nickValid || draft === nick}>
                 {t("saveNick")}

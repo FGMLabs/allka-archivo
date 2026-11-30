@@ -102,7 +102,7 @@ with sync_playwright() as p:
     check("wearing label shows", page.get_by_text("PUESTA: Prenda de prueba 101").count() == 1)
 
     step["name"] = "profile"
-    page.get_by_role("tab", name="PERFIL").click()
+    page.get_by_role("button", name="PERFIL").click()
     page.get_by_placeholder("Elegí tu nick").fill("a")
     check("a 1-letter nick cannot be saved", page.get_by_role("button", name="GUARDAR").is_disabled())
     page.get_by_placeholder("Elegí tu nick").fill("chucho_allka")
@@ -118,6 +118,46 @@ with sync_playwright() as p:
 
     canvas_ok = page.evaluate("() => { const c = document.querySelector('.avatar-stage canvas'); return !!c && c.width > 0; }")
     check("the 3D stage drew a canvas", canvas_ok)
+
+    # A long nick must not make the page wider than the phone.
+    step["name"] = "long nick"
+    page.get_by_role("button", name="PERFIL").click()
+    page.get_by_placeholder("Elegí tu nick").fill("WWWWWWWWWWWWWWWWWWWW")
+    page.get_by_role("button", name="GUARDAR").click()
+    width = page.evaluate("() => document.documentElement.scrollWidth")
+    check(f"a 20-letter nick fits the screen (page width {width})", width <= 390)
+
+    # A swipe up that starts on the doll scrolls the page.
+    step["name"] = "swipe"
+    page.evaluate("() => window.scrollTo(0, 0)")
+    box = page.locator(".avatar-stage").bounding_box()
+    cdp = phone.new_cdp_session(page)
+    x, y = box["x"] + box["width"] / 2, box["y"] + box["height"] * 0.7
+    cdp.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": x, "y": y}]})
+    for i in range(1, 11):
+        cdp.send("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": [{"x": x, "y": y - i * 25}]})
+    cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+    page.wait_for_timeout(800)
+    scrolled = page.evaluate("() => window.scrollY")
+    check(f"a swipe up on the doll scrolls the page (scrolled {scrolled}px)", scrolled > 50)
+
+    # Without 3D support the page still works and says so.
+    step["name"] = "no webgl"
+    blocked = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
+    blocked.add_init_script(WALLET)
+    blocked.add_init_script("""
+      const original = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function (kind, ...rest) {
+        if (String(kind).startsWith('webgl')) return null;
+        return original.call(this, kind, ...rest);
+      };
+    """)
+    other = blocked.new_page()
+    other.goto(SITE + "/archivo")
+    other.get_by_role("button", name="CONECTAR BILLETERA").click()
+    other.get_by_text("no puede mostrar el muñeco 3D").first.wait_for(timeout=20000)
+    check("without 3D the archive still shows the wardrobe and profile", other.get_by_role("button", name="PERFIL").count() == 1)
+    blocked.close()
     check("no errors in the page: " + "; ".join(errors[:3]), len(errors) == 0)
     browser.close()
 
