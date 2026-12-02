@@ -25,6 +25,7 @@ export default function AvatarStage({
   hint,
   unsupported,
   controller,
+  onReady,
 }: {
   outfit: OutfitLook;
   hint: string;
@@ -32,6 +33,8 @@ export default function AvatarStage({
   unsupported: string;
   /** Filled with the avatar's actions once it is drawn; emptied when it goes away or cannot be drawn. */
   controller?: MutableRefObject<AvatarController | null>;
+  /** Told when the avatar can (true) or can no longer (false) move and take photos. */
+  onReady?: (ready: boolean) => void;
 }) {
   const holder = useRef<HTMLDivElement>(null);
   const rig = useRef<Rig | null>(null);
@@ -42,6 +45,8 @@ export default function AvatarStage({
   const [failed, setFailed] = useState(false);
   const latestOutfit = useRef(outfit);
   latestOutfit.current = outfit;
+  const onReadyRef = useRef(onReady);
+  onReadyRef.current = onReady;
 
   // The scene, built once.
   useEffect(() => {
@@ -138,22 +143,33 @@ export default function AvatarStage({
     loop();
 
     const holderRef = controller;
+    const ready = onReadyRef.current;
     if (holderRef) {
       holderRef.current = {
         play: (move) => {
+          if (doll.move?.kind === move) return;
           doll.move = { kind: move, start: performance.now() };
           controls.autoRotate = false;
         },
         snapshot: () => {
-          // Drawn and copied in the same moment, while the 3D picture is still there.
+          // Drawn sharper for the photo, copied in the same moment (while the 3D picture is still there), then
+          // drawn back at the screen's size before the browser shows anything.
+          const ratio = renderer.getPixelRatio();
+          const size = renderer.getSize(new THREE.Vector2());
+          renderer.setPixelRatio(Math.max(ratio, 2.5));
+          renderer.setSize(size.x, size.y, false);
           renderer.render(scene, camera);
           const copy = document.createElement("canvas");
           copy.width = renderer.domElement.width;
           copy.height = renderer.domElement.height;
           copy.getContext("2d")?.drawImage(renderer.domElement, 0, 0);
+          renderer.setPixelRatio(ratio);
+          renderer.setSize(size.x, size.y, false);
+          dirty.current = true;
           return copy;
         },
       };
+      ready?.(true);
     }
 
     return () => {
@@ -169,6 +185,7 @@ export default function AvatarStage({
       renderer.domElement.remove();
       rig.current = null;
       if (holderRef) holderRef.current = null;
+      ready?.(false);
     };
   }, [controller]);
 
@@ -216,10 +233,10 @@ function part(
   roughness = 0.7,
   map?: THREE.Texture,
 ): THREE.Mesh {
-  return new THREE.Mesh(
-    geometry,
-    new THREE.MeshStandardMaterial({ color: map ? "#ffffff" : color, roughness, metalness: 0, map }),
-  );
+  const material = map
+    ? new THREE.MeshStandardMaterial({ color: "#ffffff", roughness, metalness: 0, map })
+    : new THREE.MeshStandardMaterial({ color, roughness, metalness: 0 });
+  return new THREE.Mesh(geometry, material);
 }
 
 /** The base doll: big head, button eyes, short body, arms that hang from the shoulders. */

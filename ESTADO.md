@@ -366,6 +366,7 @@ Pedido del dueño del 02/12/2026, perfil más interactivo con el drop camo:
 - FOTO arma una imagen de 1080×1350 con el muñeco vestido, el nick y las prendas, lista para compartir (en el celular abre el menú de compartir) o guardar.
 - El look se guarda en el celular; si un visitante después conecta su billetera, se queda con el look que armó.
 - Las prendas son una versión simple (forma, color y estampa) hasta que haya modelos 3D y fotos reales.
+- Revisión independiente (02/12/2026): sin fallas altas. Corregido: sacarse todo volvía a poner el look del invitado; la foto podía mostrar como propia una pieza solo probada (ahora dice "probando" y la foto lleva PROBADOR); memoria de fotos sin liberar; nick largo cortado en la foto; foto borrosa (ahora se dibuja más nítida); la hoja de la foto no se cerraba con Escape ni tomaba el foco; botones de color de 32 px (ahora 44); los botones de movimiento quedaban activos sin 3D; una pieza vendida seguía diciendo COMPRAR (ahora VENDIDA).
 
 Aviso de MetaMask: al conectar en `allka-archivo.vercel.app`, MetaMask muestra "Continúa bajo tu propio riesgo" (posible phishing). El sitio no está en la lista pública de MetaMask; es su detección automática. Propuesto: dirección propia `archivo.allka.com.ar` (el dominio ya se administra en Vercel) y pedido de revisión a MetaMask. Pendiente el ok del dueño. No se anuncia el sitio mientras salga el aviso.
 

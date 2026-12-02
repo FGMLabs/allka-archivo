@@ -60,6 +60,15 @@ export function loadOutfit(owner: string): Outfit {
   return outfit;
 }
 
+/** Whether this phone has ever saved an outfit for this owner, even an empty one (everything taken off). */
+export function hasOutfit(owner: string): boolean {
+  return read(OUTFIT_KEY + owner.toLowerCase()) !== null;
+}
+
+export function clearOutfit(owner: string) {
+  write(OUTFIT_KEY + owner.toLowerCase(), null);
+}
+
 export function saveOutfit(owner: string, outfit: Outfit) {
   write(OUTFIT_KEY + owner.toLowerCase(), JSON.stringify(outfit));
 }

@@ -79,7 +79,7 @@ with sync_playwright() as p:
     remera.get_by_role("button", name="PROBAR").click()
     remera.get_by_role("button", name="Negro").click()
     page.locator("article", has_text="Mochila camo").get_by_role("button", name="PROBAR").click()
-    page.get_by_text("PUESTA: Remera de algodón · Mochila camo").wait_for()
+    page.get_by_text("PUESTA: Remera de algodón (probando) · Mochila camo (probando)").wait_for()
     check("try on a top and an accessory together", True)
     for move in ("SALUDAR", "GIRAR", "SALTAR"):
         page.get_by_role("button", name=move, exact=True).click()
@@ -92,7 +92,7 @@ with sync_playwright() as p:
     page.locator(".sheet img").screenshot(path=f"{SHOTS}/0-photo.png")
     page.get_by_role("button", name="CERRAR").click()
     page.reload()
-    page.get_by_text("PUESTA: Remera de algodón · Mochila camo").wait_for(timeout=20000)
+    page.get_by_text("PUESTA: Remera de algodón (probando) · Mochila camo (probando)").wait_for(timeout=20000)
     check("the guest's look survives a reload", True)
     check("camo pieces say they are not on sale yet", page.get_by_text("PRÓXIMAMENTE EN EL ARCHIVO").count() == 3)
 
@@ -125,7 +125,7 @@ with sync_playwright() as p:
     page.get_by_role("button", name="SACAR").wait_for()
     page.wait_for_timeout(2500)
     page.screenshot(path=f"{SHOTS}/4-wearing.png", full_page=False)
-    check("the bought piece replaces the top and keeps the backpack", page.get_by_text("PUESTA: Prenda de prueba 101 · Mochila camo").count() == 1)
+    check("the bought piece replaces the top and keeps the backpack", page.get_by_text("PUESTA: Prenda de prueba 101 · Mochila camo (probando)").count() == 1)
 
     step["name"] = "profile"
     page.get_by_role("button", name="PERFIL").click()
@@ -140,6 +140,15 @@ with sync_playwright() as p:
     page.reload()
     page.get_by_role("heading", name="chucho_allka").wait_for(timeout=20000)
     page.get_by_text("PUESTA: Prenda de prueba 101").wait_for(timeout=20000)
+
+    # Taking everything off is a choice that stays, and the guest's look does not come back.
+    step["name"] = "take all off"
+    page.get_by_role("button", name="PROBADOR").click()
+    for name in ("Prenda de prueba 101", "Mochila camo"):
+        page.locator("article", has_text=name).get_by_role("button", name="SACAR").click()
+    page.reload()
+    page.get_by_text("Muñeco base").first.wait_for(timeout=20000)
+    check("an outfit with everything taken off stays that way after a reload", page.get_by_text("PUESTA:").count() == 0)
     check("nick and worn piece survive a reload", True)
 
     canvas_ok = page.evaluate("() => { const c = document.querySelector('.avatar-stage canvas'); return !!c && c.width > 0; }")
@@ -182,8 +191,8 @@ with sync_playwright() as p:
     other.goto(SITE + "/archivo")
     other.get_by_text("no puede mostrar el muñeco 3D").first.wait_for(timeout=20000)
     other.locator("article", has_text="Mochila camo").get_by_role("button", name="PROBAR").click()
-    other.get_by_role("button", name="FOTO", exact=True).click()
     check("without 3D the fitting room and tabs still work", other.get_by_text("PUESTA: Mochila camo").count() == 1 and other.get_by_role("button", name="PERFIL").count() == 1)
+    check("without 3D the move and photo buttons are off", other.get_by_role("button", name="FOTO", exact=True).is_disabled())
     blocked.close()
     check("no errors in the page: " + "; ".join(errors[:3]), len(errors) == 0)
     browser.close()

@@ -100,9 +100,10 @@ button { font: inherit; }
 .moves { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .moves .btn { padding: 12px 4px; font-size: 15px; }
 .colors { display: flex; gap: 8px; }
-.color { width: 32px; height: 32px; border: 1px solid var(--line-2); cursor: pointer; padding: 0; }
+.color { width: 44px; height: 44px; border: 1px solid var(--line-2); cursor: pointer; padding: 0; }
 .color[aria-pressed="true"] { outline: 2px solid var(--ink); outline-offset: 2px; }
 .sheet { position: fixed; inset: 0; z-index: 50; background: rgba(0, 0, 0, 0.92); display: flex; flex-direction: column; justify-content: center; gap: 14px; padding: 20px; }
 .sheet img { width: 100%; max-width: 480px; max-height: 70vh; object-fit: contain; align-self: center; border: 1px solid var(--line); }
 .sheet > div { width: 100%; max-width: 480px; align-self: center; }
-.garment-photo { padding: 14%; background: #161616; aspect-ratio: 1 / 1 !important; }
+.garment-photo { padding: 14%; background: #1c1c1c; aspect-ratio: 1 / 1 !important; }
+.tap { display: inline-flex; align-items: center; min-height: 44px; }

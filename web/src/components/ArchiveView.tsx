@@ -21,7 +21,8 @@ import {
 import { MIN_GAS, network } from "@/config/network";
 import { formatUsd, shortAddress } from "@/lib/format";
 import { useLanguage, type TextKey } from "@/lib/i18n";
-import { loadNick, loadOutfit, NICK_PATTERN, saveNick, saveOutfit } from "@/lib/profile";
+import { useGarments } from "@/hooks/useGarments";
+import { clearOutfit, hasOutfit, loadNick, loadOutfit, NICK_PATTERN, saveNick, saveOutfit } from "@/lib/profile";
 import { useWallet } from "@/lib/wallet";
 
 import type { AvatarController, AvatarMove } from "./AvatarStage";
@@ -76,15 +77,21 @@ export function ArchiveView() {
   const [nick, setNick] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
   const [photo, setPhoto] = useState<{ url: string; file: File } | null>(null);
+  const [shooting, setShooting] = useState(false);
+  const [avatarReady, setAvatarReady] = useState(false);
   const controller = useRef<AvatarController | null>(null);
+  const closeButton = useRef<HTMLButtonElement>(null);
+  // Sold or claimed pieces say so in the fitting room instead of offering to buy them.
+  const { garments } = useGarments(tokenIds);
 
   // What this phone keeps for this wallet, or for a visitor.
   useEffect(() => {
     let loaded = loadOutfit(owner);
-    // A visitor who connects a wallet for the first time keeps the look they built.
-    if (owner !== "guest" && Object.keys(loaded).length === 0) {
+    // A visitor who connects a wallet that never had a look keeps the one they built; it moves to that wallet.
+    if (owner !== "guest" && !hasOutfit(owner) && hasOutfit("guest")) {
       loaded = loadOutfit("guest");
-      if (Object.keys(loaded).length > 0) saveOutfit(owner, loaded);
+      saveOutfit(owner, loaded);
+      clearOutfit("guest");
     }
     setOutfit(loaded);
     const saved = owner === "guest" ? null : loadNick(owner);
@@ -142,15 +149,38 @@ export function ArchiveView() {
     else next[wearable.slot] = { id: wearable.id, color };
     change(next);
   };
-  const wornNames = SLOTS.flatMap(({ slot }) => {
+  // A piece that is not this wallet's says it is only being tried on, also in the photo.
+  const worn = SLOTS.flatMap(({ slot }) => {
     const chosen = outfit[slot];
     const wearable = chosen && wearableById(chosen.id);
-    return wearable ? [wearable.name[language]] : [];
+    if (!wearable) return [];
+    const mine = wearable.tokenId !== undefined && owned.includes(wearable.tokenId);
+    return [mine ? wearable.name[language] : `${wearable.name[language]} (${t("trying")})`];
   });
+  const tryingSomething = worn.some((name) => name.endsWith(`(${t("trying")})`));
+
+  // The photo's picture lives in memory until it is replaced, closed or the page is left.
+  useEffect(() => {
+    if (!photo) return;
+    closeButton.current?.focus();
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setPhoto(null);
+    };
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", onKey);
+    return () => {
+      URL.revokeObjectURL(photo.url);
+      document.body.style.overflow = overflow;
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [photo]);
 
   async function takePhoto() {
+    if (shooting) return;
     const shot = controller.current?.snapshot();
     if (!shot) return;
+    setShooting(true);
     await Promise.all([
       document.fonts.load('900 96px "Archivo Variable"'),
       document.fonts.load('600 28px "IBM Plex Mono"'),
@@ -171,22 +201,20 @@ export function ArchiveView() {
     context.textBaseline = "top";
     context.fillText("ALLKA ARCHIVO", 60, 56);
     context.font = '900 72px "Archivo Variable", "Arial Narrow", sans-serif';
-    context.fillText((nick ?? (connected ? t("noNick") : t("guest"))).toUpperCase(), 60, 1150);
+    context.fillText((nick ?? (connected ? t("noNick") : t("guest"))).toUpperCase(), 60, 1150, 960);
     context.fillStyle = "#a3a3a3";
     context.font = '600 28px "IBM Plex Mono", monospace';
-    context.fillText(wornNames.length ? wornNames.join(" · ") : t("baseDoll"), 60, 1240, 960);
-    context.fillText(window.location.host, 60, 1286);
+    context.fillText(worn.length ? worn.join(" · ") : t("baseDoll"), 60, 1240, 960);
+    context.fillText(tryingSomething ? `${t("fittingRoom")} · ${window.location.host}` : window.location.host, 60, 1286, 960);
     out.toBlob((blob) => {
+      setShooting(false);
       if (!blob) return;
       const name = `allka-archivo-${(nick ?? "avatar").replace(/[^\p{L}\p{N}_.-]/gu, "")}.png`;
       setPhoto({ url: URL.createObjectURL(blob), file: new File([blob], name, { type: "image/png" }) });
     }, "image/png");
   }
 
-  function closePhoto() {
-    if (photo) URL.revokeObjectURL(photo.url);
-    setPhoto(null);
-  }
+  const closePhoto = () => setPhoto(null);
 
   const canShare =
     photo !== null && typeof navigator !== "undefined" && "canShare" in navigator && navigator.canShare({ files: [photo.file] });
@@ -211,26 +239,32 @@ export function ArchiveView() {
             </div>
           }
         >
-          <AvatarStage outfit={lookOf(outfit)} hint={t("avatarHint")} unsupported={t("avatarUnsupported")} controller={controller} />
+          <AvatarStage
+            outfit={lookOf(outfit)}
+            hint={t("avatarHint")}
+            unsupported={t("avatarUnsupported")}
+            controller={controller}
+            onReady={setAvatarReady}
+          />
         </AvatarBoundary>
         <div className="moves">
           {MOVES.map(({ move, label }) => (
-            <button key={move} type="button" className="btn btn-ghost" onClick={() => controller.current?.play(move)}>
+            <button key={move} type="button" className="btn btn-ghost" disabled={!avatarReady} onClick={() => controller.current?.play(move)}>
               {t(label)}
             </button>
           ))}
-          <button type="button" className="btn" onClick={() => void takePhoto()}>
+          <button type="button" className="btn" disabled={!avatarReady || shooting} onClick={() => void takePhoto()}>
             {t("photo")}
           </button>
         </div>
-        <span className="small muted">{wornNames.length ? `${t("wearing")}: ${wornNames.join(" · ")}` : t("baseDoll")}</span>
+        <span className="small muted">{worn.length ? `${t("wearing")}: ${worn.join(" · ")}` : t("baseDoll")}</span>
       </section>
 
       {photo && (
         <div className="sheet" role="dialog" aria-modal="true" aria-label={t("photo")}>
           {/* A picture made on this phone, shown from memory. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={photo.url} alt={wornNames.join(", ") || t("baseDoll")} />
+          <img src={photo.url} alt={worn.join(", ") || t("baseDoll")} />
           <div style={{ display: "flex", gap: 8 }}>
             {canShare && (
               <button
@@ -245,7 +279,7 @@ export function ArchiveView() {
             <a className="btn btn-ghost" style={{ flex: 1 }} href={photo.url} download={photo.file.name}>
               {t("download")}
             </a>
-            <button type="button" className="btn btn-ghost" onClick={closePhoto}>
+            <button ref={closeButton} type="button" className="btn btn-ghost" onClick={closePhoto}>
               {t("close")}
             </button>
           </div>
@@ -278,6 +312,8 @@ export function ArchiveView() {
                     const on = isOn(wearable);
                     const color = on ? (outfit[slot]?.color ?? 0) : 0;
                     const mine = wearable.tokenId !== undefined && owned.includes(wearable.tokenId);
+                    const onChain = wearable.tokenId !== undefined ? garments.get(wearable.tokenId) : undefined;
+                    const gone = Boolean(onChain && (onChain.sold || onChain.used));
                     return (
                       <article key={wearable.id} className="hanger" data-worn={on}>
                         <div className="photo garment-photo">
@@ -314,8 +350,12 @@ export function ArchiveView() {
                         </button>
                         {mine ? (
                           <span className="small">{t("yours")}</span>
+                        ) : wearable.tokenId !== undefined && gone ? (
+                          <Link href={`/prenda/${wearable.tokenId}`} className="small muted tap">
+                            {t("sold")}
+                          </Link>
                         ) : wearable.tokenId !== undefined ? (
-                          <Link href={`/prenda/${wearable.tokenId}`} className="small">
+                          <Link href={`/prenda/${wearable.tokenId}`} className="btn btn-ghost btn-block">
                             {t("buy")} →
                           </Link>
                         ) : (

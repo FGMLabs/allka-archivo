@@ -36,7 +36,7 @@ export function GarmentIcon({
           </pattern>
         </defs>
       )}
-      <path d={SHAPES[kind]} fill={pattern === "camo" ? `url(#${id})` : color} stroke="#5a5a5a" strokeWidth="1.2" />
+      <path d={SHAPES[kind]} fill={pattern === "camo" ? `url(#${id})` : color} stroke="#8a8a8a" strokeWidth="1.2" />
       {kind === "backpack" && (
         <>
           <path d="M40 18 Q40 8 50 8 Q60 8 60 18" fill="none" stroke="#5a5a5a" strokeWidth="3" />
