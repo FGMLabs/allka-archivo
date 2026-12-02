@@ -112,6 +112,17 @@ Se suma a la lista "Antes de mainnet" de [ESTADO.md](../ESTADO.md).
 - Cuatro billeteras de FGM separadas: operador, tesorería, administración y pausa. Las crea el dueño. (Dueño)
 - Operación: quién atiende consultas, quién despacha y quién mira los avisos de la cadena. (Dueño)
 
+### Lo que hay que presupuestar
+
+Sin precios confirmados todavía.
+
+- Auditoría externa de los contratos, una vez, antes de mainnet.
+- Comisión del proveedor de pagos, en cada venta con tarjeta.
+- Abogado y contador, por las consultas de esta hoja y los textos legales.
+- Modelado 3D, por personaje y por prenda.
+- Servidores de la sala virtual, todos los meses mientras esté abierta.
+- Cuentas con mail (el proveedor es gratis para empezar y pasa a ser pago al crecer) y el gas que FGM pague por cada cliente, que son centavos.
+
 ## Lo que le toca al dueño para destrabar
 
 1. Probar una compra desde el celular y aprobar la Fase 2.
