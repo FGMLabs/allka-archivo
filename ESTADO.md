@@ -1,6 +1,6 @@
 # ESTADO — Allka Archivo
 
-Última actualización: 28/11/2026
+Última actualización: 02/12/2026
 
 Bitácora del proyecto: decisiones, avance y pendientes. Se lee al empezar cada sesión de trabajo, junto con [CLAUDE.md](CLAUDE.md) y [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md).
 
@@ -11,12 +11,14 @@ Bitácora del proyecto: decisiones, avance y pendientes. Se lee al empezar cada 
   - Hecho: proyecto Hardhat 3, pruebas automáticas en cada cambio (CI), el token de prueba `TestUSDT0` y los tres contratos (`Prenda`, `Venta` y `Mercado`) con sus tests. Cuatro revisiones independientes: una de `Prenda`, otra de `Venta`, `Mercado` y los tres juntos, una tercera de lo que cambió después y una cuarta de las correcciones de la tercera. Ninguna encontró fallas críticas ni altas; lo que encontraron está corregido o anotado como límite conocido. También están escritas las decisiones que el dueño aprobó el 26/11/2026.
   - Desplegado en la testnet de Conflux eSpace el 28/11/2026, desde la computadora del dueño, con el código publicado en ConfluxScan y un drop de prueba cargado (ver abajo).
 - Fase 2 en curso (sitio), en la rama `fase-2/sitio`. Hay una primera versión que lee los contratos de la testnet: el drop, la página de cada prenda con la compra en USDT0 y "Mi archivo". Falta que el dueño la pruebe desde el celular (ver "Sitio (Fase 2)").
+- Hoja de ruta propuesta el 02/12/2026, a pedido del dueño: [docs/HOJA_DE_RUTA.md](docs/HOJA_DE_RUTA.md). Siete etapas: cerrar lo pendiente, ingreso con mail, reventa, reclamo y panel, pago con tarjeta, seguridad con auditoría y mainnet, y mundo virtual. Pendiente el ok del dueño al orden: el ingreso con mail pasa antes que la reventa.
 
 ## Decisiones tomadas
 
 1. Se empieza de cero en este repositorio.
 2. Versión 1: se cobra solo en la stablecoin USDT0. El pago con tarjeta y el acceso con mail pasan a la Etapa 2.
    - Propuesta del dueño el 28/11/2026, en definición: la mayoría de los clientes no conoce cripto. Se registran con su mail, el sitio les crea una billetera atada a su perfil y pagan con tarjeta; el paso en USDT0 y el minteo los hace FGM por detrás. Para los contratos: `Prenda` no cambia; hace falta un módulo de venta que compre a nombre de la billetera del cliente (pagado desde una billetera del servidor con poco saldo) y que FGM pague el gas. Abiertos: proveedor de billetera con mail compatible con Conflux eSpace (a verificar), procesador de pagos, cómo cobra en la reventa un vendedor que no usa cripto, contracargos, y si guardar billeteras o fondos de clientes exige registro ante la CNV como proveedor de servicios de activos virtuales (abogado y contador).
+   - Pedido del dueño el 02/12/2026: que el cliente pague con plata común y FGM cobre en USDT0 en Conflux, que entre con mail o con billetera, y que el personaje sirva en un mundo virtual para reuniones, pop-ups y eventos. Lo que hay que resolver, el orden propuesto y lo que se verificó ese día están en [docs/HOJA_DE_RUTA.md](docs/HOJA_DE_RUTA.md). Nada de eso está aprobado ni programado todavía.
 3. Reventa: solo en USDT0.
 4. Cada NFT es una prenda física concreta, con talle fijo. Toda prenda está terminada, etiquetada y guardada antes de que su drop salga a la venta.
    - Cambio del dueño el 28/11/2026: cada NFT es un diseño, no una pieza ya hecha. Hay un stock chico, compartido con allka.com.ar, y si hace falta la prenda se confecciona cuando se reclama, con un plazo de entrega de hasta 20 días. La foto del NFT es la real, con producción de foto y video, y la página muestra descripción y guía de talles como cualquier tienda de ropa. El talle se elige al reclamar (el sitio puede guardar el que se eligió al comprar como preferencia). No cambia los contratos: el talle viaja con el pedido de reclamo, fuera de la cadena.
@@ -276,6 +278,7 @@ Volver a verificar antes de usarlos. Fecha de la verificación entre paréntesis
 - OpenZeppelin Contracts: la versión auditada que instala npm es la 5.6.1 (26/11/2026). https://docs.openzeppelin.com/contracts/5.x
 - Librería `@openzeppelin/merkle-tree` 1.0.8, para armar la foto de saldos: las hojas llevan doble hash y van ordenadas, que es lo que espera `Venta`. Comprobado con un test que arma la foto con la librería y compra con sus pruebas (26/11/2026). https://github.com/OpenZeppelin/merkle-tree
 - Hardhat 3 es estable; versión instalada 3.23.0; pide Node.js 22.13 o posterior (26/11/2026). https://hardhat.org/docs/getting-started
+- Proveedores de pago con tarjeta, billeteras con mail, normas de consumo y de la CNV, y plataformas de mundo virtual (02/12/2026): la lista, con sus fuentes y con lo que quedó sin verificar, está en [docs/HOJA_DE_RUTA.md](docs/HOJA_DE_RUTA.md).
 
 ## Antes de mainnet
 
@@ -400,6 +403,11 @@ Drop de prueba 1 cargado con `scripts/create-test-drop.ts`: prendas 101, 102 y 1
 
 ## Próximos pasos
 
-1. El dueño aprueba la Fase 1 en GitHub: botón **Merge** del pull request #1.
-2. Que el dueño pruebe https://allka-archivo.vercel.app desde el celular con MetaMask o Fluent: comprar una prenda de prueba y verla en Mi archivo; una segunda persona compra otra.
-3. Con el ok del dueño a la Fase 2, pasar a la Fase 3 (reventa). El pago con tarjeta y el ingreso con mail van en un módulo de venta aparte, a proponer y aprobar.
+El orden completo está en [docs/HOJA_DE_RUTA.md](docs/HOJA_DE_RUTA.md). Lo inmediato:
+
+1. El dueño pasa la Fase 1 a `main` en GitHub: botones **Ready for review**, **Merge pull request** y **Confirm merge** del pull request #1.
+2. El dueño prueba https://allka-archivo.vercel.app desde el celular con MetaMask (pestaña Explorar de la barra de abajo) o Fluent: comprar una prenda de prueba (la 102 o la 103; la 101 figura vendida) y verla en Mi archivo; una segunda persona compra otra. Con eso decide si aprueba la Fase 2.
+3. Ok del dueño a la dirección `archivo.allka.com.ar`. Con el ok: crearla en Vercel, publicar ahí el sitio y redactar el pedido de revisión a MetaMask.
+4. Ok del dueño al orden de la hoja de ruta: ingreso con mail antes que reventa. Según lo que elija, la etapa siguiente es el mail (cuenta del dueño en el proveedor, propuesta escrita de cómo se paga el gas) o la reventa (Fase 3).
+5. En paralelo, a cargo del dueño: consulta a Conflux y a Alchemy Pay por el pago con tarjeta, preguntas al abogado y al contador, elegir el primer muñeco y juntar el catálogo del primer drop real.
+6. Antes de programar el pago con tarjeta: propuesta escrita del módulo de venta que compra a nombre del cliente, para que el dueño la apruebe.
