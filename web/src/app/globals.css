@@ -97,3 +97,12 @@ button { font: inherit; }
 .hanger[data-worn="true"] .photo { border-color: var(--ink); }
 .swatch { width: 100%; height: 100%; }
 .nick { margin: 0; min-width: 0; font-size: clamp(28px, 10vw, 44px); overflow-wrap: anywhere; }
+.moves { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.moves .btn { padding: 12px 4px; font-size: 15px; }
+.colors { display: flex; gap: 8px; }
+.color { width: 32px; height: 32px; border: 1px solid var(--line-2); cursor: pointer; padding: 0; }
+.color[aria-pressed="true"] { outline: 2px solid var(--ink); outline-offset: 2px; }
+.sheet { position: fixed; inset: 0; z-index: 50; background: rgba(0, 0, 0, 0.92); display: flex; flex-direction: column; justify-content: center; gap: 14px; padding: 20px; }
+.sheet img { width: 100%; max-width: 480px; max-height: 70vh; object-fit: contain; align-self: center; border: 1px solid var(--line); }
+.sheet > div { width: 100%; max-width: 480px; align-self: center; }
+.garment-photo { padding: 14%; background: #161616; aspect-ratio: 1 / 1 !important; }

@@ -358,6 +358,15 @@ Revisión independiente de estos cambios (30/11/2026): una falla alta y tres med
 
 Prueba nueva: `web/tests/ui_walkthrough.py` recorre el sitio como un comprador en pantalla de celular, con una billetera simulada conectada a la red local: conectar, USDT0 de prueba, autorizar, comprar, ver la pieza en el armario, vestir al muñeco, poner un nick, recargar, un nick de 20 letras, deslizar sobre el muñeco y un navegador sin 3D. Pasa entera y sin errores en la página.
 
+Pedido del dueño del 02/12/2026, perfil más interactivo con el drop camo:
+
+- Mi archivo tiene ahora tres pestañas: PROBADOR, MI ARMARIO y PERFIL. El probador funciona sin billetera, para cualquier visitante.
+- Probador: se le prueban al muñeco las prendas del drop camo (remera de algodón blanca o negra, musculosa de rib negra, mochila camuflada) y las piezas del archivo. Se combina arriba, abajo y accesorio a la vez; las del drop camo dicen "próximamente en el archivo" porque todavía no son NFT; las del archivo llevan a COMPRAR o dicen TUYA. El drop camo no tiene prendas de abajo: el lugar queda listo para cuando haya (por ejemplo el short BRB).
+- El muñeco saluda, gira y salta, y cambia de pose según la prenda de arriba. Arranca de tres cuartos para que se vea la mochila.
+- FOTO arma una imagen de 1080×1350 con el muñeco vestido, el nick y las prendas, lista para compartir (en el celular abre el menú de compartir) o guardar.
+- El look se guarda en el celular; si un visitante después conecta su billetera, se queda con el look que armó.
+- Las prendas son una versión simple (forma, color y estampa) hasta que haya modelos 3D y fotos reales.
+
 Aviso de MetaMask: al conectar en `allka-archivo.vercel.app`, MetaMask muestra "Continúa bajo tu propio riesgo" (posible phishing). El sitio no está en la lista pública de MetaMask; es su detección automática. Propuesto: dirección propia `archivo.allka.com.ar` (el dominio ya se administra en Vercel) y pedido de revisión a MetaMask. Pendiente el ok del dueño. No se anuncia el sitio mientras salga el aviso.
 
 Pendiente del sitio: fotos, videos, descripciones y tabla de talles reales (los carga allka); el catálogo hoy está en el código y en la Fase 4 pasa al panel de administración; ingreso con mail y pago con tarjeta (propuesta del dueño, a aprobar); acceso anticipado con la foto de holders de $FGM; ícono de la pestaña con el logo de allka.

@@ -1,9 +1,11 @@
+import { wearableById, type Outfit } from "@/catalog/fittingRoom";
+
 /**
- * What the profile keeps on this phone for now, per wallet: the nick and the piece the avatar wears. When accounts
+ * What the profile keeps on this phone for now, per wallet: the nick and what the avatar wears. When accounts
  * with email exist, this moves to the account. Every read is checked, because anything can be in the browser storage.
  */
 const NICK_KEY = "allka-archivo-nick-";
-const WORN_KEY = "allka-archivo-worn-";
+const OUTFIT_KEY = "allka-archivo-outfit-";
 
 /** 3 to 20 characters: letters (with accents and ñ), numbers, dot or underscore. */
 export const NICK_PATTERN = /^[\p{L}\p{N}._]{3,20}$/u;
@@ -34,11 +36,30 @@ export function saveNick(address: string, nick: string) {
   if (NICK_PATTERN.test(nick)) write(NICK_KEY + address.toLowerCase(), nick);
 }
 
-export function loadWorn(address: string): number | null {
-  const value = read(WORN_KEY + address.toLowerCase());
-  return value && /^[1-9][0-9]{0,8}$/.test(value) ? Number(value) : null;
+/** The outfit for a wallet, or for a visitor without one ("guest"). Unknown pieces and colors are dropped. */
+export function loadOutfit(owner: string): Outfit {
+  const raw = read(OUTFIT_KEY + owner.toLowerCase());
+  if (!raw) return {};
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return {};
+  }
+  if (typeof parsed !== "object" || parsed === null) return {};
+  const outfit: Outfit = {};
+  for (const slot of ["top", "bottom", "accessory"] as const) {
+    const entry = (parsed as Record<string, unknown>)[slot];
+    if (typeof entry !== "object" || entry === null) continue;
+    const { id, color } = entry as { id?: unknown; color?: unknown };
+    const wearable = typeof id === "string" ? wearableById(id) : undefined;
+    if (!wearable || wearable.slot !== slot) continue;
+    const index = typeof color === "number" && Number.isInteger(color) && color >= 0 && color < wearable.colors.length ? color : 0;
+    outfit[slot] = { id: wearable.id, color: index };
+  }
+  return outfit;
 }
 
-export function saveWorn(address: string, tokenId: number | null) {
-  write(WORN_KEY + address.toLowerCase(), tokenId === null ? null : String(tokenId));
+export function saveOutfit(owner: string, outfit: Outfit) {
+  write(OUTFIT_KEY + owner.toLowerCase(), JSON.stringify(outfit));
 }

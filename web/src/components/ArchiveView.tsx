@@ -2,23 +2,44 @@
 
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { Component, useEffect, useState, type ReactNode } from "react";
+import { Component, useEffect, useRef, useState, type ReactNode } from "react";
 import { formatEther } from "viem";
 import { useBalance, useDisconnect, useReadContracts } from "wagmi";
 
 import { prendaAbi } from "@/abi/prenda";
 import { testUsdt0Abi } from "@/abi/testUsdt0";
 import { catalog, dropOfGarment, garmentOf } from "@/catalog";
+import {
+  lookOf,
+  wearableById,
+  wearableOfToken,
+  wearables,
+  type Outfit,
+  type Slot,
+  type Wearable,
+} from "@/catalog/fittingRoom";
 import { MIN_GAS, network } from "@/config/network";
 import { formatUsd, shortAddress } from "@/lib/format";
-import { useLanguage } from "@/lib/i18n";
-import { loadNick, loadWorn, NICK_PATTERN, saveNick, saveWorn } from "@/lib/profile";
-
-import { TestTokenButton } from "./TestTokenButton";
-import { WalletGate } from "./WalletGate";
+import { useLanguage, type TextKey } from "@/lib/i18n";
+import { loadNick, loadOutfit, NICK_PATTERN, saveNick, saveOutfit } from "@/lib/profile";
 import { useWallet } from "@/lib/wallet";
 
+import type { AvatarController, AvatarMove } from "./AvatarStage";
+import { GarmentIcon } from "./GarmentIcon";
+import { TestTokenButton } from "./TestTokenButton";
+import { WalletGate } from "./WalletGate";
+
 const tokenIds = Object.keys(catalog.garments).map(Number);
+const SLOTS: { slot: Slot; label: TextKey }[] = [
+  { slot: "top", label: "slotTop" },
+  { slot: "bottom", label: "slotBottom" },
+  { slot: "accessory", label: "slotAccessory" },
+];
+const MOVES: { move: AvatarMove; label: TextKey }[] = [
+  { move: "wave", label: "wave" },
+  { move: "spin", label: "spin" },
+  { move: "jump", label: "jump" },
+];
 
 /** If the 3D part fails (its code did not download, or the browser broke it), only the doll's box shows a message. */
 class AvatarBoundary extends Component<{ fallback: ReactNode; children: ReactNode }, { failed: boolean }> {
@@ -37,29 +58,39 @@ const AvatarStage = dynamic(() => import("./AvatarStage"), {
   loading: () => <div className="avatar-stage" />,
 });
 
-type Tab = "profile" | "wardrobe";
+type Tab = "fitting" | "wardrobe" | "profile";
 
 /**
- * The connected wallet's archive: the avatar on top, then the profile (nick and wallet) and the wardrobe (the pieces,
- * to wear, order or resell). The contract keeps no list per holder, so the catalog's numbers are checked.
+ * Mi archivo: the avatar on top, with its moves and a photo button, then three tabs. The fitting room works for
+ * anyone; the wardrobe and the profile need a connected wallet. The outfit and the nick are kept on this phone.
  */
-function Archive() {
+export function ArchiveView() {
   const { t, language } = useLanguage();
-  const { address } = useWallet();
+  const { address, chainId } = useWallet();
   const { disconnect } = useDisconnect();
-  const [tab, setTab] = useState<Tab>("wardrobe");
+  const connected = Boolean(address && chainId === network.chain.id);
+  const owner = connected && address ? address : "guest";
+
+  const [tab, setTab] = useState<Tab>("fitting");
+  const [outfit, setOutfit] = useState<Outfit>({});
   const [nick, setNick] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
-  const [worn, setWorn] = useState<number | null>(null);
+  const [photo, setPhoto] = useState<{ url: string; file: File } | null>(null);
+  const controller = useRef<AvatarController | null>(null);
 
-  // What this phone keeps for this wallet.
+  // What this phone keeps for this wallet, or for a visitor.
   useEffect(() => {
-    if (!address) return;
-    const saved = loadNick(address);
+    let loaded = loadOutfit(owner);
+    // A visitor who connects a wallet for the first time keeps the look they built.
+    if (owner !== "guest" && Object.keys(loaded).length === 0) {
+      loaded = loadOutfit("guest");
+      if (Object.keys(loaded).length > 0) saveOutfit(owner, loaded);
+    }
+    setOutfit(loaded);
+    const saved = owner === "guest" ? null : loadNick(owner);
     setNick(saved);
     setDraft(saved ?? "");
-    setWorn(loadWorn(address));
-  }, [address]);
+  }, [owner]);
 
   const reads = useReadContracts({
     contracts: [
@@ -81,103 +112,299 @@ function Archive() {
         chainId: network.chain.id,
       } as const,
     ],
-    query: { enabled: Boolean(address), refetchInterval: 15_000 },
+    query: { enabled: connected, refetchInterval: 15_000 },
   });
+  const gas = useBalance({ address, chainId: network.chain.id, query: { enabled: connected, refetchInterval: 15_000 } });
 
   // ownerOf fails for a number that has no NFT (never sold, or already claimed): those are not the holder's.
-  const owned = tokenIds.filter((tokenId, i) => {
-    const read = reads.data?.[i];
-    return read?.status === "success" && address && (read.result as string).toLowerCase() === address.toLowerCase();
-  });
-  const gas = useBalance({ address, chainId: network.chain.id, query: { enabled: Boolean(address), refetchInterval: 15_000 } });
+  const owned = connected
+    ? tokenIds.filter((tokenId, i) => {
+        const read = reads.data?.[i];
+        return read?.status === "success" && (read.result as string).toLowerCase() === address?.toLowerCase();
+      })
+    : [];
   const balanceRead = reads.data?.[tokenIds.length];
   const balance = balanceRead?.status === "success" ? (balanceRead.result as bigint) : undefined;
   // balanceOf never reverts: if it failed, the network did not answer, and the empty list would be wrong.
-  const readFailed = reads.isError || balanceRead?.status === "failure";
+  const readFailed = connected && (reads.isError || balanceRead?.status === "failure");
   const lowGas = gas.data !== undefined && gas.data.value < MIN_GAS;
-
-  // The avatar only wears a piece this wallet still holds: one sold or claimed comes off.
-  const wornNow = worn !== null && owned.includes(worn) ? worn : null;
-  const look = wornNow === null ? null : (garmentOf(wornNow)?.look ?? null);
-
-  const wear = (tokenId: number | null) => {
-    setWorn(tokenId);
-    if (address) saveWorn(address, tokenId);
-  };
   const nickValid = NICK_PATTERN.test(draft);
+
+  const change = (next: Outfit) => {
+    setOutfit(next);
+    saveOutfit(owner, next);
+  };
+  const isOn = (wearable: Wearable) => outfit[wearable.slot]?.id === wearable.id;
+  const wearWith = (wearable: Wearable, color: number) => change({ ...outfit, [wearable.slot]: { id: wearable.id, color } });
+  const toggle = (wearable: Wearable, color = 0) => {
+    const next = { ...outfit };
+    if (isOn(wearable) && outfit[wearable.slot]?.color === color) delete next[wearable.slot];
+    else next[wearable.slot] = { id: wearable.id, color };
+    change(next);
+  };
+  const wornNames = SLOTS.flatMap(({ slot }) => {
+    const chosen = outfit[slot];
+    const wearable = chosen && wearableById(chosen.id);
+    return wearable ? [wearable.name[language]] : [];
+  });
+
+  async function takePhoto() {
+    const shot = controller.current?.snapshot();
+    if (!shot) return;
+    await Promise.all([
+      document.fonts.load('900 96px "Archivo Variable"'),
+      document.fonts.load('600 28px "IBM Plex Mono"'),
+    ]).catch(() => {});
+    const out = document.createElement("canvas");
+    out.width = 1080;
+    out.height = 1350;
+    const context = out.getContext("2d");
+    if (!context) return;
+    context.fillStyle = "#000";
+    context.fillRect(0, 0, out.width, out.height);
+    const scale = Math.min(1000 / shot.width, 960 / shot.height);
+    const w = shot.width * scale;
+    const h = shot.height * scale;
+    context.drawImage(shot, (out.width - w) / 2, 170, w, h);
+    context.fillStyle = "#fff";
+    context.font = '900 92px "Archivo Variable", "Arial Narrow", sans-serif';
+    context.textBaseline = "top";
+    context.fillText("ALLKA ARCHIVO", 60, 56);
+    context.font = '900 72px "Archivo Variable", "Arial Narrow", sans-serif';
+    context.fillText((nick ?? (connected ? t("noNick") : t("guest"))).toUpperCase(), 60, 1150);
+    context.fillStyle = "#a3a3a3";
+    context.font = '600 28px "IBM Plex Mono", monospace';
+    context.fillText(wornNames.length ? wornNames.join(" · ") : t("baseDoll"), 60, 1240, 960);
+    context.fillText(window.location.host, 60, 1286);
+    out.toBlob((blob) => {
+      if (!blob) return;
+      const name = `allka-archivo-${(nick ?? "avatar").replace(/[^\p{L}\p{N}_.-]/gu, "")}.png`;
+      setPhoto({ url: URL.createObjectURL(blob), file: new File([blob], name, { type: "image/png" }) });
+    }, "image/png");
+  }
+
+  function closePhoto() {
+    if (photo) URL.revokeObjectURL(photo.url);
+    setPhoto(null);
+  }
+
+  const canShare =
+    photo !== null && typeof navigator !== "undefined" && "canShare" in navigator && navigator.canShare({ files: [photo.file] });
 
   return (
     <>
       <section className="section" style={{ display: "flex", flexDirection: "column", gap: 12, paddingBottom: 16 }}>
         <div className="row">
-          <h1 className="display nick">{nick ?? t("noNick")}</h1>
+          <h1 className="display nick">{nick ?? (connected ? t("noNick") : t("guest"))}</h1>
           <span className="small muted">
-            {reads.isLoading || readFailed ? t("loading") : `${owned.length} ${owned.length === 1 ? t("pieceOne") : t("piecesCount")}`}
+            {!connected
+              ? t("myArchive")
+              : reads.isLoading || readFailed
+                ? t("loading")
+                : `${owned.length} ${owned.length === 1 ? t("pieceOne") : t("piecesCount")}`}
           </span>
         </div>
-        <AvatarBoundary fallback={<div className="avatar-stage"><span className="avatar-hint">{t("avatarUnsupported")}</span></div>}>
-          <AvatarStage look={look} hint={t("avatarHint")} unsupported={t("avatarUnsupported")} />
+        <AvatarBoundary
+          fallback={
+            <div className="avatar-stage">
+              <span className="avatar-hint">{t("avatarUnsupported")}</span>
+            </div>
+          }
+        >
+          <AvatarStage outfit={lookOf(outfit)} hint={t("avatarHint")} unsupported={t("avatarUnsupported")} controller={controller} />
         </AvatarBoundary>
-        <span className="small muted">
-          {wornNow === null ? t("baseDoll") : `${t("wearing")}: ${garmentOf(wornNow)?.name}`}
-        </span>
+        <div className="moves">
+          {MOVES.map(({ move, label }) => (
+            <button key={move} type="button" className="btn btn-ghost" onClick={() => controller.current?.play(move)}>
+              {t(label)}
+            </button>
+          ))}
+          <button type="button" className="btn" onClick={() => void takePhoto()}>
+            {t("photo")}
+          </button>
+        </div>
+        <span className="small muted">{wornNames.length ? `${t("wearing")}: ${wornNames.join(" · ")}` : t("baseDoll")}</span>
       </section>
 
+      {photo && (
+        <div className="sheet" role="dialog" aria-modal="true" aria-label={t("photo")}>
+          {/* A picture made on this phone, shown from memory. */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={photo.url} alt={wornNames.join(", ") || t("baseDoll")} />
+          <div style={{ display: "flex", gap: 8 }}>
+            {canShare && (
+              <button
+                type="button"
+                className="btn"
+                style={{ flex: 1 }}
+                onClick={() => void navigator.share({ files: [photo.file], title: "Allka Archivo" }).catch(() => {})}
+              >
+                {t("share")}
+              </button>
+            )}
+            <a className="btn btn-ghost" style={{ flex: 1 }} href={photo.url} download={photo.file.name}>
+              {t("download")}
+            </a>
+            <button type="button" className="btn btn-ghost" onClick={closePhoto}>
+              {t("close")}
+            </button>
+          </div>
+        </div>
+      )}
+
       <div className="tabs">
-        {(["wardrobe", "profile"] as const).map((key) => (
+        {(["fitting", "wardrobe", "profile"] as const).map((key) => (
           <button key={key} type="button" className="tab" aria-pressed={tab === key} onClick={() => setTab(key)}>
-            {key === "wardrobe" ? t("wardrobe") : t("profile")}
+            {key === "fitting" ? t("fittingRoom") : key === "wardrobe" ? t("wardrobe") : t("profile")}
           </button>
         ))}
       </div>
 
-      {tab === "wardrobe" && (
-        <section className="section" style={{ display: "flex", flexDirection: "column", gap: 18 }}>
-          {readFailed && (
-            <p className="small soft" role="status" style={{ margin: 0 }}>
-              {t("readError")}
-            </p>
-          )}
-          {!reads.isLoading && !readFailed && owned.length === 0 && (
-            <p className="soft" style={{ margin: 0 }}>
-              {t("wardrobeEmpty")} <Link href="/">{t("seePieces")}</Link>
-            </p>
-          )}
-          <div className="wardrobe">
-            {owned.map((tokenId) => {
-              const garment = garmentOf(tokenId);
-              const isWorn = wornNow === tokenId;
-              return (
-                <article key={tokenId} className="hanger" data-worn={isWorn}>
-                  <div className="photo" style={{ padding: 0 }}>
-                    <div className="swatch" style={{ background: garment?.look.color }} />
-                  </div>
-                  <span className="small muted">
-                    {t("edition")} {tokenId} · {dropOfGarment(tokenId)?.title}
-                  </span>
-                  <Link href={`/prenda/${tokenId}`} className="small">
-                    {garment?.name}
-                  </Link>
-                  <button type="button" className={isWorn ? "btn btn-ghost btn-block" : "btn btn-block"} onClick={() => wear(isWorn ? null : tokenId)}>
-                    {isWorn ? t("takeOff") : t("wear")}
-                  </button>
-                  <div style={{ display: "flex", gap: 6 }}>
-                    <button type="button" className="btn btn-ghost" disabled title={t("soon")} style={{ flex: 1, fontSize: 13, padding: "10px 6px" }}>
-                      {t("order")}
-                    </button>
-                    <button type="button" className="btn btn-ghost" disabled title={t("soon")} style={{ flex: 1, fontSize: 13, padding: "10px 6px" }}>
-                      {t("resell")}
-                    </button>
-                  </div>
-                  <span className="small muted">{t("soon")}</span>
-                </article>
-              );
-            })}
-          </div>
+      {tab === "fitting" && (
+        <section className="section" style={{ display: "flex", flexDirection: "column", gap: 22 }}>
+          <p className="small muted" style={{ margin: 0 }}>
+            {t("fittingNote")}
+          </p>
+          {SLOTS.map(({ slot, label }) => {
+            const items = wearables.filter((wearable) => wearable.slot === slot);
+            if (items.length === 0) return null;
+            return (
+              <div key={slot} style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+                <h2 className="display" style={{ margin: 0, fontSize: 22 }}>
+                  {t(label)}
+                </h2>
+                <div className="wardrobe">
+                  {items.map((wearable) => {
+                    const on = isOn(wearable);
+                    const color = on ? (outfit[slot]?.color ?? 0) : 0;
+                    const mine = wearable.tokenId !== undefined && owned.includes(wearable.tokenId);
+                    return (
+                      <article key={wearable.id} className="hanger" data-worn={on}>
+                        <div className="photo garment-photo">
+                          <GarmentIcon
+                            kind={wearable.kind}
+                            color={wearable.colors[color]?.color ?? "#777"}
+                            accent={wearable.colors[color]?.accent ?? "#fff"}
+                            pattern={wearable.pattern}
+                          />
+                        </div>
+                        <span className="small muted">{wearable.drop}</span>
+                        <span className="small">{wearable.name[language]}</span>
+                        {wearable.colors.length > 1 && (
+                          <div className="colors">
+                            {wearable.colors.map((option, index) => (
+                              <button
+                                key={option.name.es}
+                                type="button"
+                                className="color"
+                                aria-label={option.name[language]}
+                                aria-pressed={on && color === index}
+                                style={{ background: option.color }}
+                                onClick={() => wearWith(wearable, index)}
+                              />
+                            ))}
+                          </div>
+                        )}
+                        <button
+                          type="button"
+                          className={on ? "btn btn-ghost btn-block" : "btn btn-block"}
+                          onClick={() => toggle(wearable, color)}
+                        >
+                          {on ? t("takeOff") : t("tryOn")}
+                        </button>
+                        {mine ? (
+                          <span className="small">{t("yours")}</span>
+                        ) : wearable.tokenId !== undefined ? (
+                          <Link href={`/prenda/${wearable.tokenId}`} className="small">
+                            {t("buy")} →
+                          </Link>
+                        ) : (
+                          <span className="small muted">{t("comingSoon")}</span>
+                        )}
+                      </article>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })}
         </section>
       )}
 
-      {tab === "profile" && (
+      {tab === "wardrobe" && (
+        <section className="section" style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+          {!connected ? (
+            <>
+              <p className="small muted" style={{ margin: 0 }}>
+                {t("connectToSee")}
+              </p>
+              <WalletGate>{null}</WalletGate>
+            </>
+          ) : (
+            <>
+              {readFailed && (
+                <p className="small soft" role="status" style={{ margin: 0 }}>
+                  {t("readError")}
+                </p>
+              )}
+              {!reads.isLoading && !readFailed && owned.length === 0 && (
+                <p className="soft" style={{ margin: 0 }}>
+                  {t("wardrobeEmpty")} <Link href="/">{t("seePieces")}</Link>
+                </p>
+              )}
+              <div className="wardrobe">
+                {owned.map((tokenId) => {
+                  const garment = garmentOf(tokenId);
+                  const wearable = wearableOfToken(tokenId);
+                  const on = wearable ? isOn(wearable) : false;
+                  return (
+                    <article key={tokenId} className="hanger" data-worn={on}>
+                      <div className="photo garment-photo">
+                        {garment && <GarmentIcon kind={garment.look.kind} color={garment.look.color} accent={garment.look.accent} />}
+                      </div>
+                      <span className="small muted">
+                        {t("edition")} {tokenId} · {dropOfGarment(tokenId)?.title}
+                      </span>
+                      <Link href={`/prenda/${tokenId}`} className="small">
+                        {garment?.name}
+                      </Link>
+                      {wearable && (
+                        <button
+                          type="button"
+                          className={on ? "btn btn-ghost btn-block" : "btn btn-block"}
+                          onClick={() => toggle(wearable)}
+                        >
+                          {on ? t("takeOff") : t("wear")}
+                        </button>
+                      )}
+                      <div style={{ display: "flex", gap: 6 }}>
+                        <button type="button" className="btn btn-ghost" disabled title={t("soon")} style={{ flex: 1, fontSize: 13, padding: "10px 6px" }}>
+                          {t("order")}
+                        </button>
+                        <button type="button" className="btn btn-ghost" disabled title={t("soon")} style={{ flex: 1, fontSize: 13, padding: "10px 6px" }}>
+                          {t("resell")}
+                        </button>
+                      </div>
+                      <span className="small muted">{t("soon")}</span>
+                    </article>
+                  );
+                })}
+              </div>
+            </>
+          )}
+        </section>
+      )}
+
+      {tab === "profile" && !connected && (
+        <section className="section" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+          <p className="small muted" style={{ margin: 0 }}>
+            {t("connectToSee")}
+          </p>
+          <WalletGate>{null}</WalletGate>
+        </section>
+      )}
+
+      {tab === "profile" && connected && (
         <>
           <section className="section" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
             <label htmlFor="nick" className="display" style={{ fontSize: 20 }}>
@@ -250,23 +477,5 @@ function Archive() {
         </>
       )}
     </>
-  );
-}
-
-export function ArchiveView() {
-  const { t } = useLanguage();
-  const { address, chainId } = useWallet();
-  if (address && chainId === network.chain.id) return <Archive />;
-  return (
-    <section className="section" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-      <h1 className="display" style={{ margin: 0, fontSize: 32, lineHeight: 1 }}>
-        {t("myArchive")}
-      </h1>
-      <p className="small muted" style={{ margin: 0 }}>
-        {t("connectToSee")}
-      </p>
-      {/* Shows the connect or switch-network button; once connected this whole view shows the pieces instead. */}
-      <WalletGate>{null}</WalletGate>
-    </section>
   );
 }

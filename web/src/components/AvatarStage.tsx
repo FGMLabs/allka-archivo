@@ -1,30 +1,47 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type MutableRefObject } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 
-import type { AvatarLook } from "@/catalog";
+import type { OutfitLook, PieceLook } from "@/catalog/fittingRoom";
+
+export type AvatarMove = "wave" | "spin" | "jump";
+
+/** What the page can ask the avatar to do. */
+export interface AvatarController {
+  play: (move: AvatarMove) => void;
+  /** The avatar as it looks now, copied to a 2D canvas. */
+  snapshot: () => HTMLCanvasElement;
+}
 
 /**
- * A base 3D doll that wears the chosen piece. It is a stand-in made of simple shapes until allka's characters exist:
- * then each character and each garment comes as its own 3D model. Turn it with a finger; it turns slowly on its own.
+ * A base 3D doll that wears an outfit: a top, a bottom and an accessory. It is a stand-in made of simple shapes until
+ * allka's characters and the 3D model of each piece exist. It turns with a finger, waves, spins and jumps.
  */
 export default function AvatarStage({
-  look,
+  outfit,
   hint,
   unsupported,
+  controller,
 }: {
-  look: AvatarLook | null;
+  outfit: OutfitLook;
   hint: string;
   /** Shown instead of the doll when this phone or browser cannot draw 3D. */
   unsupported: string;
+  /** Filled with the avatar's actions once it is drawn; emptied when it goes away or cannot be drawn. */
+  controller?: MutableRefObject<AvatarController | null>;
 }) {
   const holder = useRef<HTMLDivElement>(null);
-  const outfit = useRef<THREE.Group | null>(null);
-  // Set when something changed and the next frame must be drawn.
+  const rig = useRef<Rig | null>(null);
   const dirty = useRef(true);
+  const redraw = useRef(() => {
+    dirty.current = true;
+  });
   const [failed, setFailed] = useState(false);
+  const latestOutfit = useRef(outfit);
+  latestOutfit.current = outfit;
 
   // The scene, built once.
   useEffect(() => {
@@ -45,7 +62,8 @@ export default function AvatarStage({
 
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 50);
-    camera.position.set(0, 1.35, 5.2);
+    // Three quarters, so the side and the back (a backpack) show from the start.
+    camera.position.set(2.1, 1.35, 4.75);
 
     scene.add(new THREE.HemisphereLight(0xffffff, 0x222222, 1.4));
     const key = new THREE.DirectionalLight(0xffffff, 2.2);
@@ -55,11 +73,11 @@ export default function AvatarStage({
     rim.position.set(-3, 2, -3);
     scene.add(rim);
 
-    const doll = buildDoll();
-    scene.add(doll);
-    const clothes = new THREE.Group();
-    doll.add(clothes);
-    outfit.current = clothes;
+    const doll = buildRig();
+    scene.add(doll.root);
+    rig.current = doll;
+    // Whatever the outfit was when the doll appeared.
+    dress(doll, latestOutfit.current, redraw.current);
 
     // A soft shadow under the feet.
     const shadow = new THREE.Mesh(
@@ -109,7 +127,8 @@ export default function AvatarStage({
     const loop = () => {
       if (visible) {
         const moved = controls.update();
-        if (moved || dirty.current) {
+        const animating = animate(doll, performance.now());
+        if (moved || animating || dirty.current) {
           renderer.render(scene, camera);
           dirty.current = false;
         }
@@ -117,6 +136,25 @@ export default function AvatarStage({
       frame = requestAnimationFrame(loop);
     };
     loop();
+
+    const holderRef = controller;
+    if (holderRef) {
+      holderRef.current = {
+        play: (move) => {
+          doll.move = { kind: move, start: performance.now() };
+          controls.autoRotate = false;
+        },
+        snapshot: () => {
+          // Drawn and copied in the same moment, while the 3D picture is still there.
+          renderer.render(scene, camera);
+          const copy = document.createElement("canvas");
+          copy.width = renderer.domElement.width;
+          copy.height = renderer.domElement.height;
+          copy.getContext("2d")?.drawImage(renderer.domElement, 0, 0);
+          return copy;
+        },
+      };
+    }
 
     return () => {
       cancelAnimationFrame(frame);
@@ -129,19 +167,19 @@ export default function AvatarStage({
       // Browsers allow only a few 3D contexts at once: give this one back now.
       renderer.forceContextLoss();
       renderer.domElement.remove();
-      outfit.current = null;
+      rig.current = null;
+      if (holderRef) holderRef.current = null;
     };
-  }, []);
+  }, [controller]);
 
-  // The clothes, every time the worn piece changes.
+  // The clothes, every time the outfit changes.
+  const outfitKey = JSON.stringify(outfit);
   useEffect(() => {
-    const clothes = outfit.current;
-    if (!clothes) return;
-    disposeTree(clothes);
-    clothes.clear();
-    if (look) clothes.add(buildGarment(look, () => (dirty.current = true)));
+    const doll = rig.current;
+    if (!doll) return;
+    dress(doll, latestOutfit.current, redraw.current);
     dirty.current = true;
-  }, [look]);
+  }, [outfitKey]);
 
   return (
     <div ref={holder} className="avatar-stage">
@@ -156,112 +194,246 @@ export default function AvatarStage({
   );
 }
 
-const SKIN = new THREE.Color("#d9d4cc");
-
-function part(geometry: THREE.BufferGeometry, color: THREE.ColorRepresentation, roughness = 0.7): THREE.Mesh {
-  return new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ color, roughness, metalness: 0 }));
+/** The doll's parts that move, and what it is wearing and doing. */
+interface Rig {
+  root: THREE.Group;
+  armLeft: THREE.Group;
+  armRight: THREE.Group;
+  /** Clothes, each attached to the part it moves with. */
+  worn: THREE.Object3D[];
+  /** Arm angles at rest, which depend on the top it wears. */
+  rest: { left: number; right: number; leftX: number; rightX: number };
+  move: { kind: AvatarMove; start: number } | null;
 }
 
-/** The base doll: big head, button eyes, short body. Neutral, so any character can replace it later. */
-function buildDoll(): THREE.Group {
-  const doll = new THREE.Group();
+const SKIN = new THREE.Color("#d9d4cc");
+const SHOULDER_Y = 1.36;
+const SHOULDER_X = 0.39;
+
+function part(
+  geometry: THREE.BufferGeometry,
+  color: THREE.ColorRepresentation,
+  roughness = 0.7,
+  map?: THREE.Texture,
+): THREE.Mesh {
+  return new THREE.Mesh(
+    geometry,
+    new THREE.MeshStandardMaterial({ color: map ? "#ffffff" : color, roughness, metalness: 0, map }),
+  );
+}
+
+/** The base doll: big head, button eyes, short body, arms that hang from the shoulders. */
+function buildRig(): Rig {
+  const root = new THREE.Group();
 
   const head = part(new THREE.SphereGeometry(0.5, 48, 32), SKIN, 0.55);
   head.position.y = 1.95;
   head.scale.set(1, 0.95, 0.95);
-  doll.add(head);
+  root.add(head);
 
   for (const side of [-1, 1]) {
     const eye = part(new THREE.SphereGeometry(0.075, 24, 16), "#0a0a0a", 0.15);
     eye.position.set(side * 0.17, 1.98, 0.44);
     eye.scale.set(1, 1, 0.5);
-    doll.add(eye);
+    root.add(eye);
     const shine = part(new THREE.SphereGeometry(0.018, 12, 8), "#ffffff", 0.1);
     shine.position.set(side * 0.17 + 0.025, 2.01, 0.475);
-    doll.add(shine);
+    root.add(shine);
   }
 
   const neck = part(new THREE.CylinderGeometry(0.1, 0.12, 0.16, 24), SKIN);
   neck.position.y = 1.47;
-  doll.add(neck);
+  root.add(neck);
 
   const torso = part(new THREE.CapsuleGeometry(0.3, 0.42, 8, 24), SKIN);
   torso.position.y = 1.08;
-  doll.add(torso);
+  root.add(torso);
 
+  const arms: THREE.Group[] = [];
   for (const side of [-1, 1]) {
+    const pivot = new THREE.Group();
+    pivot.position.set(side * SHOULDER_X, SHOULDER_Y, 0);
     const arm = part(new THREE.CapsuleGeometry(0.085, 0.52, 6, 16), SKIN);
-    arm.position.set(side * 0.42, 1.08, 0);
-    arm.rotation.z = side * 0.12;
-    doll.add(arm);
+    arm.position.y = -0.3;
+    pivot.add(arm);
     const hand = part(new THREE.SphereGeometry(0.1, 20, 14), SKIN);
-    hand.position.set(side * 0.46, 0.73, 0);
-    doll.add(hand);
+    hand.position.y = -0.64;
+    pivot.add(hand);
+    root.add(pivot);
+    arms.push(pivot);
 
     const leg = part(new THREE.CapsuleGeometry(0.11, 0.5, 6, 16), "#bdb7ae");
     leg.position.set(side * 0.15, 0.42, 0);
-    doll.add(leg);
+    root.add(leg);
     const shoe = part(new THREE.BoxGeometry(0.2, 0.1, 0.3), "#151515", 0.4);
     shoe.position.set(side * 0.15, 0.06, 0.04);
-    doll.add(shoe);
+    root.add(shoe);
   }
-  return doll;
+
+  const rig: Rig = {
+    root,
+    armLeft: arms[0],
+    armRight: arms[1],
+    worn: [],
+    rest: { left: -0.12, right: 0.12, leftX: 0, rightX: 0 },
+    move: null,
+  };
+  applyRest(rig);
+  return rig;
 }
 
-/** One garment over the doll's body: a body, sleeves and the details of its kind, with an "allka" print. */
-function buildGarment(look: AvatarLook, redraw: () => void): THREE.Group {
-  const garment = new THREE.Group();
-  const fabric = look.color;
+function applyRest(rig: Rig) {
+  rig.armLeft.rotation.set(rig.rest.leftX, 0, rig.rest.left);
+  rig.armRight.rotation.set(rig.rest.rightX, 0, rig.rest.right);
+  rig.root.rotation.y = 0;
+  rig.root.position.y = 0;
+}
 
-  const body = part(new THREE.CapsuleGeometry(0.325, 0.4, 8, 24), fabric, 0.9);
+const DURATIONS: Record<AvatarMove, number> = { wave: 1800, spin: 1100, jump: 700 };
+
+/** Moves the doll for the current gesture. Returns whether something moved this frame. */
+function animate(rig: Rig, now: number): boolean {
+  const move = rig.move;
+  if (!move) return false;
+  const t = Math.min((now - move.start) / DURATIONS[move.kind], 1);
+  applyRest(rig);
+  if (move.kind === "wave") {
+    // The right arm goes up, waves three times and comes down.
+    const up = Math.sin((Math.min(t * 4, 1) * Math.PI) / 2) * (t > 0.85 ? (1 - t) / 0.15 : 1);
+    rig.armRight.rotation.x = 0;
+    rig.armRight.rotation.z = rig.rest.right + up * (2.5 - rig.rest.right + Math.sin(t * Math.PI * 6) * 0.35);
+  } else if (move.kind === "spin") {
+    const eased = t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
+    rig.root.rotation.y = eased * Math.PI * 2;
+  } else {
+    const lift = Math.sin(t * Math.PI);
+    rig.root.position.y = lift * 0.45;
+    rig.armLeft.rotation.z = rig.rest.left - lift * 0.9;
+    rig.armRight.rotation.z = rig.rest.right + lift * 0.9;
+  }
+  if (t >= 1) {
+    rig.move = null;
+    applyRest(rig);
+  }
+  return true;
+}
+
+type Wear = (parent: THREE.Object3D, object: THREE.Object3D) => void;
+
+/** Takes off what the doll wears and puts on the outfit, each piece on the part it moves with. */
+function dress(rig: Rig, outfit: OutfitLook, redraw: () => void) {
+  for (const object of rig.worn) {
+    object.removeFromParent();
+    disposeTree(object);
+  }
+  rig.worn = [];
+  const wear: Wear = (parent, object) => {
+    parent.add(object);
+    rig.worn.push(object);
+  };
+
+  // How the arms rest depends on the top: hands in the pocket, one hand out, or hanging.
+  rig.rest = { left: -0.12, right: 0.12, leftX: 0, rightX: 0 };
+  if (outfit.top?.kind === "hoodie") rig.rest = { left: -0.05, right: 0.05, leftX: -0.35, rightX: -0.35 };
+  if (outfit.top?.kind === "tank") rig.rest = { left: -0.12, right: 0.55, leftX: 0, rightX: 0 };
+  if (!rig.move) applyRest(rig);
+
+  if (outfit.top) dressTop(rig, outfit.top, wear, redraw);
+  if (outfit.bottom) dressBottom(rig, outfit.bottom, wear);
+  if (outfit.accessory) dressAccessory(rig, outfit.accessory, wear);
+}
+
+function dressTop(rig: Rig, look: PieceLook, wear: Wear, redraw: () => void) {
+  const fabric = (geometry: THREE.BufferGeometry) =>
+    part(geometry, look.color, 0.9, look.pattern === "rib" ? ribTexture(look.color) : undefined);
+
+  const body = fabric(new THREE.CapsuleGeometry(0.325, 0.4, 8, 24));
   body.position.y = 1.07;
-  garment.add(body);
+  wear(rig.root, body);
 
-  const longSleeves = look.kind !== "tee";
-  for (const side of [-1, 1]) {
-    const length = longSleeves ? 0.5 : 0.16;
-    const sleeve = part(new THREE.CapsuleGeometry(0.105, length, 6, 16), fabric, 0.9);
-    sleeve.position.set(side * (longSleeves ? 0.42 : 0.4), longSleeves ? 1.09 : 1.27, 0);
-    sleeve.rotation.z = side * 0.12;
-    garment.add(sleeve);
-    if (longSleeves) {
-      const cuff = part(new THREE.CylinderGeometry(0.1, 0.1, 0.06, 16), look.accent, 0.8);
-      cuff.position.set(side * 0.455, 0.8, 0);
-      cuff.rotation.z = side * 0.12;
-      garment.add(cuff);
+  if (look.kind === "tank") {
+    for (const side of [-1, 1]) {
+      const strap = fabric(new THREE.BoxGeometry(0.07, 0.04, 0.42));
+      strap.position.set(side * 0.17, 1.42, 0);
+      wear(rig.root, strap);
+    }
+  } else {
+    const long = look.kind !== "tee";
+    for (const pivot of [rig.armLeft, rig.armRight]) {
+      const sleeve = fabric(new THREE.CapsuleGeometry(0.105, long ? 0.5 : 0.14, 6, 16));
+      sleeve.position.y = long ? -0.3 : -0.1;
+      wear(pivot, sleeve);
+      if (long) {
+        const cuff = part(new THREE.CylinderGeometry(0.1, 0.1, 0.06, 16), look.accent, 0.8);
+        cuff.position.y = -0.58;
+        wear(pivot, cuff);
+      }
     }
   }
 
   if (look.kind === "hoodie") {
-    const hood = part(new THREE.TorusGeometry(0.26, 0.09, 12, 32, Math.PI * 1.4), fabric, 0.9);
+    const hood = fabric(new THREE.TorusGeometry(0.26, 0.09, 12, 32, Math.PI * 1.4));
     hood.position.set(0, 1.5, -0.08);
     hood.rotation.set(Math.PI / 2.3, 0, Math.PI * 1.2);
-    garment.add(hood);
-    const pocket = part(new THREE.BoxGeometry(0.36, 0.14, 0.04), fabric, 0.95);
+    wear(rig.root, hood);
+    const pocket = fabric(new THREE.BoxGeometry(0.36, 0.14, 0.04));
     pocket.position.set(0, 0.86, 0.31);
-    garment.add(pocket);
+    wear(rig.root, pocket);
   }
 
   if (look.kind === "jacket") {
-    const collar = part(new THREE.TorusGeometry(0.16, 0.05, 10, 28), fabric, 0.85);
+    const collar = fabric(new THREE.TorusGeometry(0.16, 0.05, 10, 28));
     collar.position.y = 1.46;
     collar.rotation.x = Math.PI / 2;
-    garment.add(collar);
+    wear(rig.root, collar);
     const zip = part(new THREE.BoxGeometry(0.018, 0.68, 0.02), look.accent, 0.3);
     zip.position.set(0, 1.07, 0.33);
-    garment.add(zip);
+    wear(rig.root, zip);
   }
 
-  // The print on the chest (on the jacket, to one side of the zip).
+  // The print on the chest (on the jacket, to one side of the zip; smaller on the tank top).
   const print = new THREE.Mesh(
     new THREE.PlaneGeometry(0.34, 0.12),
     new THREE.MeshBasicMaterial({ map: printTexture(look.accent, redraw), transparent: true }),
   );
   print.position.set(look.kind === "jacket" ? 0.14 : 0, 1.22, 0.33);
-  print.scale.setScalar(look.kind === "jacket" ? 0.55 : 1);
-  garment.add(print);
+  print.scale.setScalar(look.kind === "jacket" ? 0.55 : look.kind === "tank" ? 0.7 : 1);
+  wear(rig.root, print);
+}
 
-  return garment;
+function dressBottom(rig: Rig, look: PieceLook, wear: Wear) {
+  // Shorts: a waistband and two wide legs down to the knees.
+  const waist = part(new THREE.CylinderGeometry(0.31, 0.3, 0.16, 24), look.color, 0.9);
+  waist.position.y = 0.7;
+  wear(rig.root, waist);
+  for (const side of [-1, 1]) {
+    const leg = part(new THREE.CylinderGeometry(0.14, 0.15, 0.3, 18), look.color, 0.9);
+    leg.position.set(side * 0.15, 0.53, 0);
+    wear(rig.root, leg);
+  }
+}
+
+function dressAccessory(rig: Rig, look: PieceLook, wear: Wear) {
+  if (look.kind !== "backpack") return;
+  const camo = look.pattern === "camo";
+  const bag = part(new RoundedBoxGeometry(0.5, 0.58, 0.22, 4, 0.07), look.color, 0.85, camo ? camoTexture() : undefined);
+  bag.position.set(0, 1.08, -0.42);
+  wear(rig.root, bag);
+  const pocket = part(new RoundedBoxGeometry(0.34, 0.2, 0.08, 3, 0.04), look.color, 0.85, camo ? camoTexture() : undefined);
+  pocket.position.set(0, 0.92, -0.55);
+  wear(rig.root, pocket);
+  for (const side of [-1, 1]) {
+    // Straps: over the shoulder and down the chest, with a buckle.
+    const over = part(new THREE.BoxGeometry(0.07, 0.05, 0.5), look.accent, 0.6);
+    over.position.set(side * 0.18, 1.41, -0.06);
+    wear(rig.root, over);
+    const front = part(new THREE.BoxGeometry(0.07, 0.42, 0.04), look.accent, 0.6);
+    front.position.set(side * 0.18, 1.2, 0.31);
+    wear(rig.root, front);
+    const buckle = part(new THREE.BoxGeometry(0.09, 0.05, 0.05), "#8c8c8c", 0.3);
+    buckle.position.set(side * 0.18, 1.06, 0.33);
+    wear(rig.root, buckle);
+  }
 }
 
 const PRINT_FONT = '800 150px "Archivo Variable", "Arial Narrow", Arial, sans-serif';
@@ -301,6 +473,53 @@ function printTexture(color: string, redraw: () => void): THREE.CanvasTexture {
       })
       .catch(() => {});
   }
+  return texture;
+}
+
+/** Rib knit: fine vertical lines over the fabric's color. */
+function ribTexture(color: string): THREE.CanvasTexture {
+  const canvas = document.createElement("canvas");
+  canvas.width = 128;
+  canvas.height = 8;
+  const context = canvas.getContext("2d");
+  if (context) {
+    context.fillStyle = color;
+    context.fillRect(0, 0, 128, 8);
+    context.fillStyle = "rgba(255, 255, 255, 0.08)";
+    for (let x = 0; x < 128; x += 8) context.fillRect(x, 0, 3, 8);
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  texture.repeat.set(4, 1);
+  return texture;
+}
+
+/** Woodland camo: the same blotches every time, from a fixed seed. */
+function camoTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement("canvas");
+  canvas.width = 256;
+  canvas.height = 256;
+  const context = canvas.getContext("2d");
+  if (context) {
+    context.fillStyle = "#6b6a45";
+    context.fillRect(0, 0, 256, 256);
+    let seed = 7;
+    const random = () => {
+      seed = (seed * 16807) % 2147483647;
+      return seed / 2147483647;
+    };
+    for (const color of ["#4b4f2f", "#8a7d55", "#2c3020", "#1b1d14"]) {
+      context.fillStyle = color;
+      for (let i = 0; i < 14; i++) {
+        context.beginPath();
+        context.ellipse(random() * 256, random() * 256, 10 + random() * 26, 6 + random() * 16, random() * Math.PI, 0, Math.PI * 2);
+        context.fill();
+      }
+    }
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
   return texture;
 }
 

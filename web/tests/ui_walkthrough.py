@@ -71,6 +71,31 @@ with sync_playwright() as p:
     page.on("pageerror", lambda e: errors.append(step["name"] + " @ " + page.url + " :: " + str(e)[:60]))
     page.on("console", lambda m: m.type == "error" and errors.append(page.url + " :: " + m.text[:120]))
 
+    # The fitting room works without a wallet: try on the camo drop, move the doll, take a photo.
+    step["name"] = "fitting room"
+    page.goto(SITE + "/archivo")
+    page.get_by_role("heading", name="INVITADO").wait_for(timeout=20000)
+    remera = page.locator("article", has_text="Remera de algodón")
+    remera.get_by_role("button", name="PROBAR").click()
+    remera.get_by_role("button", name="Negro").click()
+    page.locator("article", has_text="Mochila camo").get_by_role("button", name="PROBAR").click()
+    page.get_by_text("PUESTA: Remera de algodón · Mochila camo").wait_for()
+    check("try on a top and an accessory together", True)
+    for move in ("SALUDAR", "GIRAR", "SALTAR"):
+        page.get_by_role("button", name=move, exact=True).click()
+        page.wait_for_timeout(700)
+    page.screenshot(path=f"{SHOTS}/0-fitting.png", full_page=False)
+    page.get_by_role("button", name="FOTO", exact=True).click()
+    page.locator(".sheet img").wait_for(timeout=10000)
+    natural = page.evaluate("() => document.querySelector('.sheet img').naturalWidth")
+    check(f"the photo is ready to save or share ({natural}px wide)", natural == 1080)
+    page.locator(".sheet img").screenshot(path=f"{SHOTS}/0-photo.png")
+    page.get_by_role("button", name="CERRAR").click()
+    page.reload()
+    page.get_by_text("PUESTA: Remera de algodón · Mochila camo").wait_for(timeout=20000)
+    check("the guest's look survives a reload", True)
+    check("camo pieces say they are not on sale yet", page.get_by_text("PRÓXIMAMENTE EN EL ARCHIVO").count() == 3)
+
     step["name"] = "home"
     page.goto(SITE + "/")
     page.get_by_text("Prenda de prueba 101").first.wait_for()
@@ -89,6 +114,7 @@ with sync_playwright() as p:
 
     step["name"] = "to-archive"
     page.get_by_role("link", name="IR A MI ARCHIVO").click()
+    page.get_by_role("button", name="MI ARMARIO").click()
     page.get_by_text("Prenda de prueba 101").first.wait_for(timeout=30000)
     page.wait_for_timeout(2500)
     page.screenshot(path=f"{SHOTS}/3-archive.png", full_page=True)
@@ -99,7 +125,7 @@ with sync_playwright() as p:
     page.get_by_role("button", name="SACAR").wait_for()
     page.wait_for_timeout(2500)
     page.screenshot(path=f"{SHOTS}/4-wearing.png", full_page=False)
-    check("wearing label shows", page.get_by_text("PUESTA: Prenda de prueba 101").count() == 1)
+    check("the bought piece replaces the top and keeps the backpack", page.get_by_text("PUESTA: Prenda de prueba 101 · Mochila camo").count() == 1)
 
     step["name"] = "profile"
     page.get_by_role("button", name="PERFIL").click()
@@ -113,7 +139,7 @@ with sync_playwright() as p:
     step["name"] = "reload"
     page.reload()
     page.get_by_role("heading", name="chucho_allka").wait_for(timeout=20000)
-    page.get_by_role("button", name="SACAR").wait_for(timeout=20000)
+    page.get_by_text("PUESTA: Prenda de prueba 101").wait_for(timeout=20000)
     check("nick and worn piece survive a reload", True)
 
     canvas_ok = page.evaluate("() => { const c = document.querySelector('.avatar-stage canvas'); return !!c && c.width > 0; }")
@@ -154,9 +180,10 @@ with sync_playwright() as p:
     """)
     other = blocked.new_page()
     other.goto(SITE + "/archivo")
-    other.get_by_role("button", name="CONECTAR BILLETERA").click()
     other.get_by_text("no puede mostrar el muñeco 3D").first.wait_for(timeout=20000)
-    check("without 3D the archive still shows the wardrobe and profile", other.get_by_role("button", name="PERFIL").count() == 1)
+    other.locator("article", has_text="Mochila camo").get_by_role("button", name="PROBAR").click()
+    other.get_by_role("button", name="FOTO", exact=True).click()
+    check("without 3D the fitting room and tabs still work", other.get_by_text("PUESTA: Mochila camo").count() == 1 and other.get_by_role("button", name="PERFIL").count() == 1)
     blocked.close()
     check("no errors in the page: " + "; ".join(errors[:3]), len(errors) == 0)
     browser.close()
