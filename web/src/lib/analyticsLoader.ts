@@ -19,6 +19,10 @@ export function cookieNames(id: string, cookiePrefix: string): string[] {
  * Control signal, or when the browser does not let the site keep the visitor's answer.
  * Advertising features stay off: no Google signals, no ad personalization, no ad cookies.
  * The cookies are this address's own ("archivo_ga…"), so the store at allka.com.ar does not share its visitors with it.
+ *
+ * The cookie and advertising settings go in "set" commands before "js". Checked against Google's live script on
+ * 03/12/2026: written inside the "config" command, as Google's reference also shows, they were ignored (the cookies
+ * came out as "_ga…" on allka.com.ar, with the store's visitor number).
  */
 export function loaderSource({ id, choiceKey, changeEvent, cookiePrefix }: LoaderSettings): string {
   return `(function () {
@@ -44,13 +48,12 @@ export function loaderSource({ id, choiceKey, changeEvent, cookiePrefix }: Loade
   function gtag() { window.dataLayer.push(arguments); }
   window.gtag = gtag;
   gtag("consent", "default", { ad_storage: "denied", ad_user_data: "denied", ad_personalization: "denied", analytics_storage: "granted" });
+  gtag("set", "cookie_prefix", ${JSON.stringify(cookiePrefix)});
+  gtag("set", "cookie_domain", window.location.hostname);
+  gtag("set", "allow_google_signals", false);
+  gtag("set", "allow_ad_personalization_signals", false);
   gtag("js", new Date());
-  gtag("config", id, {
-    allow_google_signals: false,
-    allow_ad_personalization_signals: false,
-    cookie_domain: window.location.hostname,
-    cookie_prefix: ${JSON.stringify(cookiePrefix)}
-  });
+  gtag("config", id, { allow_google_signals: false, allow_ad_personalization_signals: false });
   var script = document.createElement("script");
   script.async = true;
   script.src = "https://www.googletagmanager.com/gtag/js?id=" + id;

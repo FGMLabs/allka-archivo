@@ -309,9 +309,11 @@ with sync_playwright() as p:
               len(asked_google) > 0 and len(asked_blocked) > 0
               and all("googletagmanager.com/gtag/js?id=G-SMXHSYQ1M1" in url for url in asked_google + asked_blocked))
         config = [entry for entry in entries if entry[:1] == ["config"]]
-        check("advertising features are off and the cookies are this address's own",
-              len(config) > 0 and all(entry[2] == {"allow_google_signals": False, "allow_ad_personalization_signals": False,
-                                                   "cookie_domain": "127.0.0.1", "cookie_prefix": "archivo"} for entry in config))
+        settings = [entry[1:] for entry in entries[:7] if entry[:1] == ["set"]]
+        check("advertising features are off and the cookies are this address's own: %s" % settings,
+              len(config) > 0 and all(entry[2] == {"allow_google_signals": False, "allow_ad_personalization_signals": False} for entry in config)
+              and settings == [["cookie_prefix", "archivo"], ["cookie_domain", "127.0.0.1"],
+                               ["allow_google_signals", False], ["allow_ad_personalization_signals", False]])
 
         # "NO MEDIR": measuring stops at once, and the next page asks Google for nothing.
         step["name"] = "no medir"

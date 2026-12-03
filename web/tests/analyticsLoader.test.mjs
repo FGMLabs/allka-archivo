@@ -74,23 +74,25 @@ test("a first visit loads Google's own script directly, with the site's ID and n
 
 test("advertising is refused before anything else is said to Google, and the cookies are this address's own", () => {
   const { queue } = open();
-  assert.deepEqual(
-    queue.map((entry) => entry[0]),
-    ["consent", "js", "config"],
-  );
-  assert.deepEqual(queue[0].slice(1), [
+  assert.deepEqual(queue[0], [
+    "consent",
     "default",
     { ad_storage: "denied", ad_user_data: "denied", ad_personalization: "denied", analytics_storage: "granted" },
   ]);
-  assert.deepEqual(queue[2].slice(1), [
-    GA_MEASUREMENT_ID,
-    {
-      allow_google_signals: false,
-      allow_ad_personalization_signals: false,
-      cookie_domain: "archivo.allka.com.ar",
-      cookie_prefix: "archivo",
-    },
+  // Google's live script only obeys these when they come as "set" commands before "js" (see the loader).
+  assert.deepEqual(queue.slice(1, 5), [
+    ["set", "cookie_prefix", "archivo"],
+    ["set", "cookie_domain", "archivo.allka.com.ar"],
+    ["set", "allow_google_signals", false],
+    ["set", "allow_ad_personalization_signals", false],
   ]);
+  assert.equal(queue[5][0], "js");
+  assert.deepEqual(queue[6], [
+    "config",
+    GA_MEASUREMENT_ID,
+    { allow_google_signals: false, allow_ad_personalization_signals: false },
+  ]);
+  assert.equal(queue.length, 7);
 });
 
 test("a visitor who said NO MEDIR is not measured on the next pages, and the site's cookies are forgotten", () => {
