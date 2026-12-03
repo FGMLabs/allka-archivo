@@ -3,6 +3,7 @@
 import Link from "next/link";
 
 import { network } from "@/config/network";
+import { track } from "@/lib/analytics";
 import { shortAddress } from "@/lib/format";
 import { useLanguage } from "@/lib/i18n";
 import { useWallet } from "@/lib/wallet";
@@ -23,7 +24,11 @@ export function Header() {
           <button
             type="button"
             className="lang"
-            onClick={() => setLanguage(language === "es" ? "en" : "es")}
+            onClick={() => {
+              const next = language === "es" ? "en" : "es";
+              setLanguage(next);
+              track("language_change", { site_language: next });
+            }}
             aria-label={language === "es" ? "Switch to English" : "Cambiar a español"}
           >
             {language === "es" ? <><strong>ES</strong> / EN</> : <>ES / <strong>EN</strong></>}

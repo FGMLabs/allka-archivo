@@ -19,6 +19,7 @@ import {
   type Wearable,
 } from "@/catalog/fittingRoom";
 import { MIN_GAS, network } from "@/config/network";
+import { track } from "@/lib/analytics";
 import { formatUsd, shortAddress } from "@/lib/format";
 import { useLanguage, type TextKey } from "@/lib/i18n";
 import { useGarments } from "@/hooks/useGarments";
@@ -27,6 +28,7 @@ import { useWallet } from "@/lib/wallet";
 
 import type { AvatarController, AvatarMove } from "./AvatarStage";
 import { GarmentIcon } from "./GarmentIcon";
+import { PrivateLink } from "./PrivateLink";
 import { TestTokenButton } from "./TestTokenButton";
 import { WalletGate } from "./WalletGate";
 
@@ -142,12 +144,24 @@ export function ArchiveView() {
     saveOutfit(owner, next);
   };
   const isOn = (wearable: Wearable) => outfit[wearable.slot]?.id === wearable.id;
-  const wearWith = (wearable: Wearable, color: number) => change({ ...outfit, [wearable.slot]: { id: wearable.id, color } });
-  const toggle = (wearable: Wearable, color = 0) => {
-    const next = { ...outfit };
-    if (isOn(wearable) && outfit[wearable.slot]?.color === color) delete next[wearable.slot];
-    else next[wearable.slot] = { id: wearable.id, color };
-    change(next);
+  // Putting a piece on counts once; changing its color while it is on does not.
+  // From the wardrobe the piece is not named: it would say what this wallet has.
+  const put = (wearable: Wearable, color: number, origin: "fitting" | "wardrobe") => {
+    if (!isOn(wearable)) {
+      if (origin === "wardrobe") track("try_on", { slot: wearable.slot, origin });
+      else track("try_on", { piece: wearable.id, slot: wearable.slot, origin });
+    }
+    change({ ...outfit, [wearable.slot]: { id: wearable.id, color } });
+  };
+  const wearWith = (wearable: Wearable, color: number) => put(wearable, color, "fitting");
+  const toggle = (wearable: Wearable, color = 0, origin: "fitting" | "wardrobe" = "fitting") => {
+    if (isOn(wearable) && outfit[wearable.slot]?.color === color) {
+      const next = { ...outfit };
+      delete next[wearable.slot];
+      change(next);
+    } else {
+      put(wearable, color, origin);
+    }
   };
   // A piece that is not this wallet's says it is only being tried on, also in the photo.
   const worn = SLOTS.flatMap(({ slot }) => {
@@ -211,6 +225,7 @@ export function ArchiveView() {
       if (!blob) return;
       const name = `allka-archivo-${(nick ?? "avatar").replace(/[^\p{L}\p{N}_.-]/gu, "")}.png`;
       setPhoto({ url: URL.createObjectURL(blob), file: new File([blob], name, { type: "image/png" }) });
+      track("photo_taken", {});
     }, "image/png");
   }
 
@@ -249,7 +264,16 @@ export function ArchiveView() {
         </AvatarBoundary>
         <div className="moves">
           {MOVES.map(({ move, label }) => (
-            <button key={move} type="button" className="btn btn-ghost" disabled={!avatarReady} onClick={() => controller.current?.play(move)}>
+            <button
+              key={move}
+              type="button"
+              className="btn btn-ghost"
+              disabled={!avatarReady}
+              onClick={() => {
+                controller.current?.play(move);
+                track("avatar_move", { move });
+              }}
+            >
               {t(label)}
             </button>
           ))}
@@ -271,12 +295,21 @@ export function ArchiveView() {
                 type="button"
                 className="btn"
                 style={{ flex: 1 }}
-                onClick={() => void navigator.share({ files: [photo.file], title: "Allka Archivo" }).catch(() => {})}
+                onClick={() => {
+                  track("photo_share", { method: "share" });
+                  void navigator.share({ files: [photo.file], title: "Allka Archivo" }).catch(() => {});
+                }}
               >
                 {t("share")}
               </button>
             )}
-            <a className="btn btn-ghost" style={{ flex: 1 }} href={photo.url} download={photo.file.name}>
+            <a
+              className="btn btn-ghost"
+              style={{ flex: 1 }}
+              href={photo.url}
+              download={photo.file.name}
+              onClick={() => track("photo_share", { method: "download" })}
+            >
               {t("download")}
             </a>
             <button ref={closeButton} type="button" className="btn btn-ghost" onClick={closePhoto}>
@@ -288,7 +321,16 @@ export function ArchiveView() {
 
       <div className="tabs">
         {(["fitting", "wardrobe", "profile"] as const).map((key) => (
-          <button key={key} type="button" className="tab" aria-pressed={tab === key} onClick={() => setTab(key)}>
+          <button
+            key={key}
+            type="button"
+            className="tab"
+            aria-pressed={tab === key}
+            onClick={() => {
+              if (key !== tab) track("archive_tab", { tab: key });
+              setTab(key);
+            }}
+          >
             {key === "fitting" ? t("fittingRoom") : key === "wardrobe" ? t("wardrobe") : t("profile")}
           </button>
         ))}
@@ -412,7 +454,7 @@ export function ArchiveView() {
                         <button
                           type="button"
                           className={on ? "btn btn-ghost btn-block" : "btn btn-block"}
-                          onClick={() => toggle(wearable)}
+                          onClick={() => toggle(wearable, 0, "wardrobe")}
                         >
                           {on ? t("takeOff") : t("wear")}
                         </button>
@@ -457,6 +499,8 @@ export function ArchiveView() {
                 if (!address || !nickValid) return;
                 saveNick(address, draft);
                 setNick(draft);
+                // That a nick was saved, not the nick.
+                track("nick_saved", {});
               }}
             >
               <input
@@ -506,9 +550,7 @@ export function ArchiveView() {
             )}
             <TestTokenButton disabled={lowGas} onDone={() => void reads.refetch()} />
             {network.explorerUrl && address && (
-              <a href={`${network.explorerUrl}/address/${address}`} target="_blank" rel="noreferrer" className="small">
-                {t("seeOnExplorer")}
-              </a>
+              <PrivateLink url={`${network.explorerUrl}/address/${address}`}>{t("seeOnExplorer")}</PrivateLink>
             )}
             <button type="button" className="lang" style={{ alignSelf: "flex-start" }} onClick={() => disconnect()}>
               {t("disconnect")}

@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { dropOfGarment, garmentOf } from "@/catalog";
 import { network } from "@/config/network";
 import { useGarments, useNow } from "@/hooks/useGarments";
+import { saleOf, track } from "@/lib/analytics";
 import { days, formatUsd } from "@/lib/format";
 import { fill, useLanguage } from "@/lib/i18n";
 
@@ -30,6 +31,18 @@ export function GarmentView({ tokenId }: { tokenId: number }) {
     }
   }, [tokenId]);
 
+  const onChain = garments.get(tokenId);
+  const listed = onChain !== undefined && onChain.dropId > 0;
+  const listedPrice = listed ? onChain.price : undefined;
+
+  // Counted as seen once per visit to this page, when the contract has answered with its price.
+  const seen = useRef<number | null>(null);
+  useEffect(() => {
+    if (!garment || listedPrice === undefined || seen.current === tokenId) return;
+    seen.current = tokenId;
+    track("view_item", saleOf(tokenId, garment.name, listedPrice));
+  }, [tokenId, garment, listedPrice]);
+
   if (!garment) {
     return (
       <section className="section">
@@ -39,15 +52,14 @@ export function GarmentView({ tokenId }: { tokenId: number }) {
     );
   }
 
-  const onChain = garments.get(tokenId);
   const status = statusOf(tokenId, now);
-  const listed = onChain !== undefined && onChain.dropId > 0;
   // The fingerprint the contract keeps for this garment, against the one of the data this page shows.
   const verified = listed ? onChain.contentHash === garment.contentHash : undefined;
   const terms = listed ? drops.get(onChain.dropId) : undefined;
 
   const pick = (next: string) => {
     setSize(next);
+    track("select_size", { item_id: String(tokenId), size: next });
     try {
       window.localStorage.setItem(SIZE_KEY + tokenId, next);
     } catch {

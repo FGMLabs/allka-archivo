@@ -4,6 +4,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useConnect, useSwitchChain } from "wagmi";
 
 import { network } from "@/config/network";
+import { track } from "@/lib/analytics";
 import { messageFor } from "@/lib/errors";
 import { useLanguage, type TextKey } from "@/lib/i18n";
 import { useWallet } from "@/lib/wallet";
@@ -54,8 +55,11 @@ export function WalletGate({ children }: { children: ReactNode }) {
           className="btn btn-block"
           onClick={async () => {
             setError(null);
+            track("wallet_connect_click", {});
             try {
               await connectAsync({ connector: connectors[0] });
+              // That a wallet was connected, never which.
+              track("wallet_connected", {});
             } catch (e) {
               setError(messageFor(e));
             }
@@ -83,6 +87,7 @@ export function WalletGate({ children }: { children: ReactNode }) {
             setError(null);
             try {
               await switchChainAsync({ chainId: network.chain.id });
+              track("network_switched", {});
             } catch (e) {
               setError(messageFor(e));
             }

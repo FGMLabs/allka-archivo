@@ -3,7 +3,9 @@
 import { network } from "@/config/network";
 import { useLanguage } from "@/lib/i18n";
 
-export function Footer() {
+import { AnalyticsSwitch } from "./AnalyticsNotice";
+
+export function Footer({ measured = false }: { measured?: boolean }) {
   const { t } = useLanguage();
   return (
     <footer className="footer">
@@ -16,6 +18,7 @@ export function Footer() {
           {t("seeContract")}
         </a>
       )}
+      {measured && <AnalyticsSwitch />}
     </footer>
   );
 }

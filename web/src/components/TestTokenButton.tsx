@@ -2,12 +2,14 @@
 
 import { useState } from "react";
 import { useConfig, useWriteContract } from "wagmi";
-import { simulateContract, waitForTransactionReceipt } from "wagmi/actions";
+import { simulateContract } from "wagmi/actions";
 
 import { testUsdt0Abi } from "@/abi/testUsdt0";
-import { network, RECEIPT_TIMEOUT_MS } from "@/config/network";
+import { network } from "@/config/network";
+import { track } from "@/lib/analytics";
 import { messageFor } from "@/lib/errors";
 import { useLanguage, type TextKey } from "@/lib/i18n";
+import { waitForOwn } from "@/lib/operations";
 import { useWallet } from "@/lib/wallet";
 
 const FIFTY = 50_000_000n;
@@ -46,7 +48,8 @@ export function TestTokenButton({ onDone, disabled = false }: { onDone?: () => v
               args: [FIFTY],
               chainId: network.chain.id,
             });
-            await waitForTransactionReceipt(config, { hash, chainId: network.chain.id, timeout: RECEIPT_TIMEOUT_MS });
+            const own = await waitForOwn(config, hash);
+            if (own) track("test_tokens_claimed", {});
             onDone?.();
           } catch (e) {
             setError(messageFor(e));

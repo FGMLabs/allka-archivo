@@ -53,7 +53,8 @@ const networks: Record<NetworkName, () => Network> = {
     name: "local",
     chain: localChain,
     rpcUrl: process.env.RPC_URL ?? "http://127.0.0.1:8545",
-    explorerUrl: null,
+    // There is no explorer for a local node; the tests name one to see how the site links to it.
+    explorerUrl: process.env.NEXT_PUBLIC_LOCAL_EXPLORER ?? null,
     testToken: localChain.testnet === true,
     faucetUrl: null,
     contracts: {

@@ -107,3 +107,20 @@ button { font: inherit; }
 .sheet > div { width: 100%; max-width: 480px; align-self: center; }
 .garment-photo { padding: 14%; background: #1c1c1c; aspect-ratio: 1 / 1 !important; }
 .tap { display: inline-flex; align-items: center; min-height: 44px; }
+
+/* The measuring notice: stays at the bottom of the screen until it is answered. */
+.consent-slot { position: sticky; bottom: 0; z-index: 40; }
+.consent { display: flex; flex-direction: column; gap: 10px; padding: 14px 20px;
+  background: var(--ground); border-top: 1px solid var(--ink); font-size: 12px; color: var(--ink-2); }
+/* While it shows, whatever takes the keyboard's focus is scrolled clear of it. */
+html:has(.consent) { scroll-padding-bottom: 190px; }
+main:focus { outline: none; }
+/* A button that reads as a link (see PrivateLink). */
+.as-link { background: none; border: 0; padding: 0; color: var(--ink); text-decoration: underline; text-align: left; cursor: pointer; }
+.as-link:hover { color: #bdbdbd; }
+.consent > div { display: flex; gap: 8px; }
+.consent .btn { flex: 1; padding: 10px 8px; font-size: 14px; }
+@media (min-width: 760px) {
+  .consent { flex-direction: row; align-items: center; justify-content: space-between; }
+  .consent .btn { flex: none; padding: 10px 18px; }
+}

@@ -3,17 +3,21 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useBalance, useConfig, useReadContracts, useWriteContract } from "wagmi";
-import { simulateContract, waitForTransactionReceipt } from "wagmi/actions";
+import { simulateContract } from "wagmi/actions";
 
 import { prendaAbi } from "@/abi/prenda";
 import { testUsdt0Abi } from "@/abi/testUsdt0";
 import { ventaAbi } from "@/abi/venta";
-import { MIN_GAS, network, RECEIPT_TIMEOUT_MS } from "@/config/network";
+import { garmentOf } from "@/catalog";
+import { MIN_GAS, network } from "@/config/network";
+import { purchaseId, saleOf, track } from "@/lib/analytics";
 import { messageFor } from "@/lib/errors";
 import { formatUsd } from "@/lib/format";
 import { useLanguage, type TextKey } from "@/lib/i18n";
+import { waitForOwn } from "@/lib/operations";
 import type { OnChainGarment, SaleStatus } from "@/lib/sale";
 
+import { PrivateLink } from "./PrivateLink";
 import { TestTokenButton } from "./TestTokenButton";
 import { WalletGate } from "./WalletGate";
 import { useWallet } from "@/lib/wallet";
@@ -37,6 +41,15 @@ function savePending(tokenId: number, hash: `0x${string}` | null) {
     // Not kept across a reload, but the purchase still goes on.
   }
 }
+
+/**
+ * Purchases already counted for the measuring, since this page was loaded. The operation's hash is only the key
+ * here and never leaves the phone: a purchase counts once, even if its panel was opened again while it confirmed.
+ */
+const counted = new Set<string>();
+
+/** Pieces whose purchase was already counted as started, since this page was loaded. */
+const begun = new Set<number>();
 
 function loadPending(tokenId: number): `0x${string}` | null {
   try {
@@ -69,6 +82,13 @@ export function BuyPanel({
   const [step, setStep] = useState<Step>("idle");
   const [error, setError] = useState<TextKey | null>(null);
   const [txHash, setTxHash] = useState<`0x${string}` | null>(null);
+  // What is measured about a purchase: the piece and its price. Never the wallet or the operation's hash.
+  const sale = () => saleOf(tokenId, garmentOf(tokenId)?.name, garment.price);
+  const begin = () => {
+    if (begun.has(tokenId)) return;
+    begun.add(tokenId);
+    track("begin_checkout", sale());
+  };
 
   const reads = useReadContracts({
     contracts: address
@@ -118,9 +138,14 @@ export function BuyPanel({
     setTxHash(hash);
     setStep("buying");
     try {
-      await waitForTransactionReceipt(config, { hash, chainId: network.chain.id, timeout: RECEIPT_TIMEOUT_MS });
+      const own = await waitForOwn(config, hash);
       savePending(tokenId, null);
       setStep("done");
+      // Counted once, and only when the network confirmed this purchase and not one the wallet put in its place.
+      if (own && !counted.has(hash)) {
+        counted.add(hash);
+        track("purchase", { ...sale(), transaction_id: purchaseId() });
+      }
       onBought();
     } catch (e) {
       const message = messageFor(e);
@@ -130,6 +155,7 @@ export function BuyPanel({
         savePending(tokenId, null);
         setError(message);
         setStep("idle");
+        track("checkout_error", { step: "wait", reason: message });
       }
     } finally {
       void reads.refetch();
@@ -146,9 +172,7 @@ export function BuyPanel({
   const price = garment.price;
   const busy = step === "checking" || step === "approving" || step === "buying";
   const explorerLink = txHash && network.explorerUrl && (
-    <a href={`${network.explorerUrl}/tx/${txHash}`} target="_blank" rel="noreferrer" className="small">
-      {t("seeTransaction")}
-    </a>
+    <PrivateLink url={`${network.explorerUrl}/tx/${txHash}`}>{t("seeTransaction")}</PrivateLink>
   );
   const errorLine = error && (
     <p className="small soft" role="alert" style={{ margin: 0 }}>
@@ -161,6 +185,7 @@ export function BuyPanel({
     setError(null);
     setTxHash(null);
     setStep("checking");
+    begin();
     try {
       await simulateContract(config, {
         address: network.contracts.paymentToken,
@@ -179,10 +204,13 @@ export function BuyPanel({
         chainId: network.chain.id,
       });
       setTxHash(hash);
-      await waitForTransactionReceipt(config, { hash, chainId: network.chain.id, timeout: RECEIPT_TIMEOUT_MS });
+      const own = await waitForOwn(config, hash);
+      if (own) track("add_payment_info", sale());
       await reads.refetch();
     } catch (e) {
-      setError(messageFor(e));
+      const message = messageFor(e);
+      setError(message);
+      track("checkout_error", { step: "approve", reason: message });
     } finally {
       setStep("idle");
     }
@@ -193,6 +221,8 @@ export function BuyPanel({
     setError(null);
     setTxHash(null);
     setStep("checking");
+    begin();
+    track("buy_click", { item_id: String(tokenId) });
     // The drop the buyer saw and the price they expect: if either changed, the contract refuses.
     const args = [BigInt(tokenId), garment.dropId, price, []] as const;
     try {
@@ -216,8 +246,10 @@ export function BuyPanel({
       void follow(hash);
     } catch (e) {
       // Refused before anything was sent: by the simulation or in the wallet.
-      setError(messageFor(e));
+      const message = messageFor(e);
+      setError(message);
       setStep("idle");
+      track("checkout_error", { step: "buy", reason: message });
     }
   }
 

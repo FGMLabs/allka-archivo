@@ -292,6 +292,7 @@ Volver a verificar antes de usarlos. Fecha de la verificación entre paréntesis
 - Tomar las dos decisiones de la cuarta revisión: un tope de tiempo gratis por drop y una salida permanente si USDT0 dejara de funcionar.
 - Revisión legal y contable del modelo, términos y condiciones y política de privacidad.
 - Sitio: un límite de pedidos en el proveedor de hosting y un nodo propio o pago para las lecturas (el límite actual vive en la memoria de cada servidor); una política de seguridad de contenido completa; el texto de las condiciones de guarda revisado por un abogado.
+- Medición de visitas: **que un abogado revise el aviso de medición y la política de privacidad** (hoy el sitio avisa y deja elegir que no se mida; en Europa y en otros países, medir con cookies pide permiso antes; y una compra medida permite saber qué billetera compró); sumar los dominios de Google a la política de seguridad de contenido completa; y decidir si el script de Google sigue cargándose en las páginas donde se firma con plata de verdad o si la medición pasa al servidor (un script de otra empresa en esas páginas es un riesgo más, y entra en lo que mira la auditoría).
 
 ## Reglas técnicas de este proyecto
 
@@ -377,6 +378,39 @@ Pedido del dueño del 02/12/2026, perfil más interactivo con el drop camo:
 
 Aviso de MetaMask: al conectar en `allka-archivo.vercel.app`, MetaMask muestra "Continúa bajo tu propio riesgo" (posible phishing). El sitio no está en la lista pública de MetaMask; es su detección automática. Desde el 02/12/2026 el sitio tiene dirección propia, `archivo.allka.com.ar`. Falta que el dueño conecte su billetera ahí y diga si el aviso sigue saliendo. Si sigue, la ayuda de MetaMask indica reclamar un aviso sobre una dirección web por su chat de soporte, con la dirección marcada, la red, capturas y enlaces oficiales (https://support.metamask.io/configure/wallet/security-alerts/). El mensaje está redactado en la hoja de ruta del dueño. No se anuncia el sitio mientras salga el aviso.
 
+Medición de visitas (02/12/2026), a pedido del dueño ("seguir las interacciones con Google Analytics de ese dominio"):
+
+- Propiedad nueva de Google Analytics 4, "Allka Archivo", en la cuenta AllkaStudio del dueño, con un flujo web para `https://archivo.allka.com.ar` (ID de medición `G-SMXHSYQ1M1`). El dueño eligió propiedad aparte para que estas visitas de prueba no se mezclen con los números de la tienda. La creó el equipo técnico desde el Chrome del dueño (sesión jhassiel); zona horaria de Argentina, moneda dólar. La propiedad de allka.com.ar no se tocó.
+- En esa propiedad, la medición mejorada quedó solo con páginas vistas, desplazamientos y video. Se apagaron clics de salida, búsqueda en el sitio, formularios y descargas. No hay que volver a prenderlos.
+- El sitio carga el script de Google directo, sin Google Tag Manager. Google ofrecía instalarlo con un contenedor de Tag Manager y no se usó: con Tag Manager, cualquiera con acceso a esa cuenta podría poner código en las páginas donde se firma.
+- Solo mide el sitio público (producción en Vercel). Vistas previas, pruebas y máquinas locales no le piden nada a Google.
+- Qué se mide: páginas vistas, ver una prenda, elegir talle, tocar conectar, billetera conectada (sin decir cuál), cambio de red, USDT0 de prueba, empezar la compra, autorización confirmada, tocar comprar, compra confirmada (pieza y precio), errores de compra (en qué paso y cuál mensaje), probarse una prenda, movimientos del muñeco, foto, compartir o guardar la foto, pestañas de Mi archivo, nick guardado (no cuál) y cambio de idioma.
+- Qué no se manda: la dirección de la billetera, el nick y el identificador de una operación. Cada evento tiene sus campos fijos y un filtro final descarta lo que se parezca a una dirección. Los enlaces al explorador que nombran una billetera o una operación pasaron a ser botones, para que la dirección no quede escrita en la página. Sin publicidad: Google signals y personalización de anuncios apagados, permiso de cookies de anuncios negado.
+- **Límite que el dueño tiene que conocer:** una compra medida dice qué pieza se compró. Cada pieza es única y su compra es pública en la red, así que quien lea los datos de Analytics (el dueño, quien él autorice y Google) puede saber qué billetera la compró. El aviso al visitante lo dice. **Decisión del dueño:** seguir midiendo las compras en Analytics (recomendado mientras dure la prueba, para ver en qué paso se cae la gente) o no medirlas ahí y contar las ventas desde la red. **Para abogado**, junto con el aviso.
+- Cookies propias del Archivo (`archivo_ga…`), que valen solo para su dirección: la tienda de allka.com.ar y el Archivo no comparten el número de visitante.
+- El visitante ve abajo un aviso con ENTENDIDO y NO MEDIR. NO MEDIR corta la medición en el momento, borra esas cookies y queda guardado en ese navegador; desde el pie de página se vuelve a prender. No se mide ni se carga el script si el navegador manda la señal Global Privacy Control o no deja guardar la respuesta.
+- Detalle para quien programe: [web/README.md](web/README.md), "Medición de visitas".
+
+Revisión independiente de la medición (02/12/2026), por un agente que no había visto el código. Dos fallas altas y varias medias, corregidas antes de publicar:
+
+1. Alta: el aviso decía "la dirección de tu billetera nunca se envía", pero una compra medida permite saber la billetera por la red (el límite de arriba). Se corrigió el texto del aviso y quedó como decisión del dueño y punto para el abogado. Desde el armario ya no se manda qué pieza se pone el muñeco.
+2. Alta: en el recorrido de prueba, uno de los navegadores simulados no tenía reemplazado el script de Google. Se comprobó que el navegador de las pruebas no llega a Google desde este entorno, así que no salió ningún dato; ahora todos los navegadores de la prueba lo tienen reemplazado y además no pueden resolver las direcciones de Google.
+3. Una compra o una autorización cancelada o reemplazada desde la billetera se contaba como hecha. Ahora solo se cuenta si la red confirmó esa misma operación.
+4. Las cookies se compartían con la tienda (mismo número de visitante en las dos propiedades). Ahora son propias del Archivo y se borran con NO MEDIR.
+5. Un navegador que no deja guardar datos se medía igual y no podía decir que no. Ahora no se mide.
+6. Dos nombres de campos coincidían con nombres que usa Google (`source`, `language`): cambiados. "Billetera conectada" mandaba siempre el mismo valor: se sacó.
+7. El aviso no se anunciaba a los lectores de pantalla y dejaba el teclado sin lugar al cerrarse: corregido.
+8. Bajas: "empezar la compra" podía contarse dos veces; tocar la pestaña ya abierta contaba; un nombre de prenda con medidas ("30x180cm") se descartaba como si fuera una dirección; pruebas nuevas del arranque de la medición.
+
+Qué se probó de la medición: las pruebas automáticas (16, en cada cambio) y el recorrido en navegador en sus dos formas, con todo en verde: armado como siempre, el sitio no le pide nada a Google; armado con la medición, cada paso se cuenta una vez, una sola compra de 5 dólares de la pieza 101, nada que se parezca a una billetera, un hash o el nick llega a Google, el aviso, NO MEDIR (en la misma página y en las siguientes) y Global Privacy Control.
+
+Pendiente de la medición:
+
+- **Falla que ya existía y encontró esta revisión, sin corregir todavía:** si el comprador cancela o reemplaza la compra desde su billetera mientras está pendiente, el sitio muestra "¡Listo! La pieza ya está en tu archivo" aunque no compró nada (después la pieza no aparece en su archivo; no se mueve plata). Hay que corregirlo con su prueba antes de aprobar la Fase 2.
+- El recorrido en navegador no corre en las pruebas automáticas de cada cambio.
+- La dirección `allka-archivo.vercel.app` también mide (es el mismo sitio público).
+- No se pudo probar con una billetera de verdad en el sitio público: lo que pasa después de conectar lo mide el recorrido local, no una visita real.
+
 Pendiente del sitio: fotos, videos, descripciones y tabla de talles reales (los carga allka); el catálogo hoy está en el código y en la Fase 4 pasa al panel de administración; ingreso con mail y pago con tarjeta (propuesta del dueño, a aprobar); acceso anticipado con la foto de holders de $FGM; ícono de la pestaña con el logo de allka.
 
 ## Allka Archivo Genesis (Conflux Arena)
@@ -411,6 +445,7 @@ El orden completo está en [docs/HOJA_DE_RUTA.md](docs/HOJA_DE_RUTA.md). Lo inme
 
 1. El dueño prueba https://archivo.allka.com.ar desde el celular con MetaMask (pestaña Explorar de la barra de abajo) o Fluent: comprar una prenda de prueba (la 102 o la 103; la 101 figura vendida) y verla en Mi archivo; una segunda persona compra otra. Con eso decide si aprueba la Fase 2 y dice si el aviso de MetaMask sigue saliendo en la dirección nueva.
 2. Si el aviso sigue: el dueño manda el pedido de revisión por el chat de soporte de MetaMask.
+   Antes de que el dueño apruebe la Fase 2, el equipo técnico corrige la falla de la compra cancelada desde la billetera (ver "Pendiente de la medición") y el dueño decide si Analytics sigue midiendo las compras.
 3. Con la Fase 2 aprobada: el dueño une el pull request #2 a `main` (botones **Ready for review**, **Merge pull request** y **Confirm merge**).
 4. Después, la etapa siguiente de la hoja de ruta: el ingreso con mail. Antes de programar: cuenta del dueño en el proveedor y propuesta escrita de cómo se paga el gas.
 5. En paralelo, a cargo del dueño: consulta a Conflux y a Alchemy Pay por el pago con tarjeta, preguntas al abogado y al contador, elegir el primer muñeco y juntar el catálogo del primer drop real.
