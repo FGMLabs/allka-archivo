@@ -26,6 +26,7 @@ Bitácora del proyecto: decisiones, avance y pendientes. Se lee al empezar cada 
 5. Guarda: unos meses gratis y después una cuota en USDT0 que paga quien reclama. El derecho a la prenda no vence.
 6. Transferencias: el NFT solo se mueve a través del Mercado del sitio. Interruptor de una sola vía para liberarlas más adelante.
 7. Comisión de reventa: 2%, fija en este Mercado. No se puede subir.
+   - Propuesta del 03/12/2026, sin decidir (salió de una evaluación financiera que pidió el dueño): sumar en la reventa una regalía para la marca, 3% para allka además del 2% de FGM, con 95% para el vendedor. `Prenda` no cambia: sería un `Mercado` nuevo con dos destinos de comisión, y se propone por escrito antes de escribirlo. Si se aprueba, tiene que estar antes de la auditoría externa. También sin decidir: una regla escrita para repartir cada venta primaria (reserva para confeccionar y enviar la prenda, impuestos, 2% de FGM) y quién paga la auditoría.
 8. Entrada anticipada a los drops para holders de $FGM (`0x630427E7241cB373F508D3b0c653d57280e5De81`): por foto de saldos tomada antes del drop, una prenda por billetera durante la ventana anticipada. El token no reparte ganancias.
 9. Red Conflux eSpace. Todo en testnet hasta nuevo aviso. Sin escrow. Datos de envío y de factura solo al reclamar.
 10. Sitio en inglés y español, primero celular, con Next.js sobre Vercel.
