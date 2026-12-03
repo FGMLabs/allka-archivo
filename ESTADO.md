@@ -7,11 +7,11 @@ Bitácora del proyecto: decisiones, avance y pendientes. Se lee al empezar cada 
 ## Dónde estamos
 
 - Fase 0 terminada. La arquitectura se aprobó el 26/11/2026, ya corregida tras una revisión de seguridad independiente.
-- Fase 1 terminada (contratos). El dueño la aprobó el 28/11/2026. Falta pasar el código a la rama principal (botón **Merge** del pull request #1, lo hace el dueño).
+- Fase 1 terminada (contratos). El dueño la aprobó el 28/11/2026 y el 02/12/2026 pasó el código a la rama principal (pull request #1).
   - Hecho: proyecto Hardhat 3, pruebas automáticas en cada cambio (CI), el token de prueba `TestUSDT0` y los tres contratos (`Prenda`, `Venta` y `Mercado`) con sus tests. Cuatro revisiones independientes: una de `Prenda`, otra de `Venta`, `Mercado` y los tres juntos, una tercera de lo que cambió después y una cuarta de las correcciones de la tercera. Ninguna encontró fallas críticas ni altas; lo que encontraron está corregido o anotado como límite conocido. También están escritas las decisiones que el dueño aprobó el 26/11/2026.
   - Desplegado en la testnet de Conflux eSpace el 28/11/2026, desde la computadora del dueño, con el código publicado en ConfluxScan y un drop de prueba cargado (ver abajo).
 - Fase 2 en curso (sitio), en la rama `fase-2/sitio`. Hay una primera versión que lee los contratos de la testnet: el drop, la página de cada prenda con la compra en USDT0 y "Mi archivo". Falta que el dueño la pruebe desde el celular (ver "Sitio (Fase 2)").
-- Hoja de ruta propuesta el 02/12/2026, a pedido del dueño: [docs/HOJA_DE_RUTA.md](docs/HOJA_DE_RUTA.md). Siete etapas: cerrar lo pendiente, ingreso con mail, reventa, reclamo y panel, pago con tarjeta, seguridad con auditoría y mainnet, y mundo virtual. Pendiente el ok del dueño al orden: el ingreso con mail pasa antes que la reventa.
+- Hoja de ruta propuesta el 02/12/2026, a pedido del dueño: [docs/HOJA_DE_RUTA.md](docs/HOJA_DE_RUTA.md). Siete etapas: cerrar lo pendiente, ingreso con mail, reventa, reclamo y panel, pago con tarjeta, seguridad con auditoría y mainnet, y mundo virtual. El dueño respondió "ok" el 02/12/2026, justo después de pasar la Fase 1 a `main`. Se tomó como ok a la dirección propia y al orden propuesto, con el ingreso con mail antes que la reventa. El código de la etapa siguiente espera a que apruebe la Fase 2. El pull request #2 (el sitio) apunta ahora a `main`.
 
 ## Decisiones tomadas
 
@@ -54,7 +54,7 @@ Para la Fase 4:
 - Quién paga el envío y los impuestos de aduana, y cómo.
 - A qué países se envía.
 - Qué pasa si un paquete se pierde después de quemar el NFT.
-- Dominio donde va a vivir el sitio.
+- Dominio donde va a vivir el sitio: `archivo.allka.com.ar`, creado el 02/12/2026. Por ahora muestra la versión de testnet.
 
 ## Diseño acordado para los contratos
 
@@ -348,6 +348,10 @@ Publicado en Vercel el 28/11/2026: https://allka-archivo.vercel.app (proyecto `a
 
 Revisado en el Chrome del dueño contra la testnet real: el inicio muestra el drop 1 en venta con las tres piezas a US$ 5, y la página de la 101 muestra la guarda (30 días gratis, después 1 USDT0 cada 30 días, hasta 3), "datos verificados contra la red" y el botón para conectar la billetera.
 
+Dirección propia desde el 02/12/2026, con el ok del dueño: https://archivo.allka.com.ar, sumada al proyecto `allka-archivo` de Vercel. No se tocó ningún registro del dominio `allka.com.ar` (ya tenía un comodín que apunta a Vercel) ni el proyecto `allka-web`. La dirección `allka-archivo.vercel.app` sigue funcionando. Revisado ese día en el Chrome del dueño: el inicio muestra el drop leyendo la testnet (101 vendida, 102 y 103 en venta), la página de la 102 muestra la guarda y "datos de la pieza verificados contra la red", Mi archivo muestra el muñeco, las lecturas por `/api/rpc` responden y no hay errores en la consola. allka.com.ar sigue igual.
+
+Al pasar la Fase 1 a `main`, Vercel intentó publicar `main` y falló con "The specified Root Directory "web" does not exist": `main` todavía no tiene el sitio. La dirección pública no se cayó, siguió mostrando el último despliegue bueno. Va a fallar igual con cada cambio en `main` hasta que se una el pull request #2; después `main` publica sola. Publicado como producción el commit `955f6b8` de `fase-2/sitio`.
+
 Qué falta probar: tocar los botones con una billetera de verdad en un celular. Eso lo prueba el dueño.
 
 Cambios pedidos por el dueño el 30/11/2026, en la misma Fase 2:
@@ -371,7 +375,7 @@ Pedido del dueño del 02/12/2026, perfil más interactivo con el drop camo:
 - Las prendas son una versión simple (forma, color y estampa) hasta que haya modelos 3D y fotos reales.
 - Revisión independiente (02/12/2026): sin fallas altas. Corregido: sacarse todo volvía a poner el look del invitado; la foto podía mostrar como propia una pieza solo probada (ahora dice "probando" y la foto lleva PROBADOR); memoria de fotos sin liberar; nick largo cortado en la foto; foto borrosa (ahora se dibuja más nítida); la hoja de la foto no se cerraba con Escape ni tomaba el foco; botones de color de 32 px (ahora 44); los botones de movimiento quedaban activos sin 3D; una pieza vendida seguía diciendo COMPRAR (ahora VENDIDA).
 
-Aviso de MetaMask: al conectar en `allka-archivo.vercel.app`, MetaMask muestra "Continúa bajo tu propio riesgo" (posible phishing). El sitio no está en la lista pública de MetaMask; es su detección automática. Propuesto: dirección propia `archivo.allka.com.ar` (el dominio ya se administra en Vercel) y pedido de revisión a MetaMask. Pendiente el ok del dueño. No se anuncia el sitio mientras salga el aviso.
+Aviso de MetaMask: al conectar en `allka-archivo.vercel.app`, MetaMask muestra "Continúa bajo tu propio riesgo" (posible phishing). El sitio no está en la lista pública de MetaMask; es su detección automática. Desde el 02/12/2026 el sitio tiene dirección propia, `archivo.allka.com.ar`. Falta que el dueño conecte su billetera ahí y diga si el aviso sigue saliendo. Si sigue, la ayuda de MetaMask indica reclamar un aviso sobre una dirección web por su chat de soporte, con la dirección marcada, la red, capturas y enlaces oficiales (https://support.metamask.io/configure/wallet/security-alerts/). El mensaje está redactado en la hoja de ruta del dueño. No se anuncia el sitio mientras salga el aviso.
 
 Pendiente del sitio: fotos, videos, descripciones y tabla de talles reales (los carga allka); el catálogo hoy está en el código y en la Fase 4 pasa al panel de administración; ingreso con mail y pago con tarjeta (propuesta del dueño, a aprobar); acceso anticipado con la foto de holders de $FGM; ícono de la pestaña con el logo de allka.
 
@@ -405,9 +409,9 @@ Drop de prueba 1 cargado con `scripts/create-test-drop.ts`: prendas 101, 102 y 1
 
 El orden completo está en [docs/HOJA_DE_RUTA.md](docs/HOJA_DE_RUTA.md). Lo inmediato:
 
-1. El dueño pasa la Fase 1 a `main` en GitHub: botones **Ready for review**, **Merge pull request** y **Confirm merge** del pull request #1.
-2. El dueño prueba https://allka-archivo.vercel.app desde el celular con MetaMask (pestaña Explorar de la barra de abajo) o Fluent: comprar una prenda de prueba (la 102 o la 103; la 101 figura vendida) y verla en Mi archivo; una segunda persona compra otra. Con eso decide si aprueba la Fase 2.
-3. Ok del dueño a la dirección `archivo.allka.com.ar`. Con el ok: crearla en Vercel, publicar ahí el sitio y redactar el pedido de revisión a MetaMask.
-4. Ok del dueño al orden de la hoja de ruta: ingreso con mail antes que reventa. Según lo que elija, la etapa siguiente es el mail (cuenta del dueño en el proveedor, propuesta escrita de cómo se paga el gas) o la reventa (Fase 3).
+1. El dueño prueba https://archivo.allka.com.ar desde el celular con MetaMask (pestaña Explorar de la barra de abajo) o Fluent: comprar una prenda de prueba (la 102 o la 103; la 101 figura vendida) y verla en Mi archivo; una segunda persona compra otra. Con eso decide si aprueba la Fase 2 y dice si el aviso de MetaMask sigue saliendo en la dirección nueva.
+2. Si el aviso sigue: el dueño manda el pedido de revisión por el chat de soporte de MetaMask.
+3. Con la Fase 2 aprobada: el dueño une el pull request #2 a `main` (botones **Ready for review**, **Merge pull request** y **Confirm merge**).
+4. Después, la etapa siguiente de la hoja de ruta: el ingreso con mail. Antes de programar: cuenta del dueño en el proveedor y propuesta escrita de cómo se paga el gas.
 5. En paralelo, a cargo del dueño: consulta a Conflux y a Alchemy Pay por el pago con tarjeta, preguntas al abogado y al contador, elegir el primer muñeco y juntar el catálogo del primer drop real.
 6. Antes de programar el pago con tarjeta: propuesta escrita del módulo de venta que compra a nombre del cliente, para que el dueño la apruebe.

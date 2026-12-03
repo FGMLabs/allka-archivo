@@ -1,6 +1,6 @@
 # Allka Archivo — Hoja de ruta
 
-Estado: propuesta el 02/12/2026, a pedido del dueño. Pendiente su ok al orden de las etapas. La versión para leer con el dueño es el documento "JLAG_Hoja de ruta — Allka Archivo".
+Estado: propuesta el 02/12/2026, a pedido del dueño, que respondió "ok" ese mismo día. Se tomó como ok a la dirección propia y al orden de las etapas. La versión para leer con el dueño es el documento "JLAG_Hoja de ruta — Allka Archivo".
 
 Siguen valiendo las reglas de [CLAUDE.md](../CLAUDE.md): no se escribe código de una etapa hasta que el dueño aprueba la anterior, todo en testnet hasta que el dueño diga lo contrario, y lo que necesita abogado, contador o auditoría se marca y no se da por resuelto.
 
@@ -32,7 +32,7 @@ Cada etapa termina con algo que el dueño prueba desde el celular, la lista de l
 
 | Etapa | Qué queda funcionando | Depende de | Fase de la arquitectura |
 |---|---|---|---|
-| 1. Cerrar lo pendiente | Sitio en `archivo.allka.com.ar`, pedido de revisión a MetaMask, compra probada por el dueño, PR #1 en `main` | Ok del dueño | Cierre de la Fase 2 |
+| 1. Cerrar lo pendiente | Sitio en `archivo.allka.com.ar` y PR #1 en `main` (hechos el 02/12/2026). Falta: compra probada por el dueño, y pedido de revisión a MetaMask si el aviso sigue en la dirección nueva | Prueba y aprobación del dueño | Cierre de la Fase 2 |
 | 2. Ingreso con mail | El cliente entra con mail y código; el sitio le crea una billetera, sin ventanas de firma y sin que compre CFX. La billetera propia sigue funcionando | Cuenta del dueño en el proveedor de billeteras con mail | Nueva (estaba después de la versión 1) |
 | 3. Reventa | Publicar, cancelar y comprar una reventa desde el sitio | — | Fase 3 |
 | 4. Reclamo y panel | El cliente pide la prenda con talle y dirección; el dueño carga un drop sin tocar código. Versión 1 completa en testnet | Base de datos | Fase 4 |
@@ -40,7 +40,7 @@ Cada etapa termina con algo que el dueño prueba desde el celular, la lista de l
 | 6. Seguridad, auditoría y mainnet | Revisión interna, auditoría externa, textos legales, primer drop con plata real | Auditor, abogado, contador | Fases 5 y 6 |
 | 7. Mundo virtual | Sala 3D en el navegador, con el personaje vestido con las prendas del cliente | Personajes y prendas en 3D | Nueva |
 
-Cambio de orden que necesita el ok del dueño: el ingreso con mail pasa antes que la reventa. Motivo: sin él, nadie que no use cripto puede probar el sitio, y el aviso de MetaMask espanta a los que sí.
+Cambio de orden respecto de la arquitectura, con el ok del dueño del 02/12/2026: el ingreso con mail pasa antes que la reventa. Motivo: sin él, nadie que no use cripto puede probar el sitio, y el aviso de MetaMask espanta a los que sí.
 
 En paralelo desde hoy, porque tardan y no dependen del código:
 
@@ -125,10 +125,11 @@ Sin precios confirmados todavía.
 
 ## Lo que le toca al dueño para destrabar
 
-1. Probar una compra desde el celular y aprobar la Fase 2.
-2. Pasar los contratos a `main`: botones **Ready for review**, **Merge pull request** y **Confirm merge** del pull request #1.
-3. Dar el ok para crear `archivo.allka.com.ar`.
-4. Decir si el ingreso con mail va antes que la reventa.
+Hecho el 02/12/2026: los contratos están en `main` (pull request #1) y el sitio tiene su dirección propia.
+
+1. Probar una compra desde el celular en https://archivo.allka.com.ar y aprobar la Fase 2.
+2. Decir si el aviso de MetaMask sigue saliendo en la dirección nueva. Si sigue, mandar el pedido de revisión por el chat de soporte de MetaMask.
+3. Con la Fase 2 aprobada, unir el pull request #2 a `main`.
 
 ## Datos verificados el 02/12/2026
 
@@ -146,6 +147,8 @@ Volver a verificar antes de usarlos.
 - Roblox prohíbe vender artículos de la plataforma con servicios o productos de afuera, salvo contrato con Roblox, y las ventas de contenido virtual en mercados secundarios de afuera. https://en.help.roblox.com/hc/en-us/articles/203313410-Roblox-Rules-of-Conduct
 - Hyperfy es un motor abierto para mundos 3D en el navegador, que se puede alojar en un dominio propio y usa avatares VRM. https://github.com/hyperfy-xyz/hyperfy
 - En MetaMask para celular, el navegador está en la pestaña Explore de la barra de abajo. https://support.metamask.io/configure/wallet/how-to-use-the-metamask-mobile-browser
+- MetaMask clasifica los sitios como verificado, advertencia o malicioso. Un aviso mal puesto sobre una dirección web se reclama por su chat de soporte, con la dirección marcada, la red, capturas y enlaces oficiales. https://support.metamask.io/configure/wallet/security-alerts/
+- El dominio `allka.com.ar` tiene en Vercel un registro comodín (`*`) que ya apunta a Vercel: sumar un subdominio a un proyecto no cambia ningún registro. Comprobado al crear `archivo.allka.com.ar`: los siete registros quedaron iguales.
 
 ## Sin verificar todavía
 
