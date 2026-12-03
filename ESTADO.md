@@ -1,6 +1,6 @@
 # ESTADO — Allka Archivo
 
-Última actualización: 02/12/2026
+Última actualización: 03/12/2026
 
 Bitácora del proyecto: decisiones, avance y pendientes. Se lee al empezar cada sesión de trabajo, junto con [CLAUDE.md](CLAUDE.md) y [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md).
 
@@ -404,12 +404,21 @@ Revisión independiente de la medición (02/12/2026), por un agente que no habí
 
 Qué se probó de la medición: las pruebas automáticas (16, en cada cambio) y el recorrido en navegador en sus dos formas, con todo en verde: armado como siempre, el sitio no le pide nada a Google; armado con la medición, cada paso se cuenta una vez, una sola compra de 5 dólares de la pieza 101, nada que se parezca a una billetera, un hash o el nick llega a Google, el aviso, NO MEDIR (en la misma página y en las siguientes) y Global Privacy Control.
 
+Comprobado en el sitio público con el script real de Google, en el Chrome del dueño y sin conectar billetera (03/12/2026, commit `f966026` publicado como producción):
+
+- El aviso aparece abajo. Las visitas llegan a la propiedad "Allka Archivo": en Tiempo real se vieron `page_view`, `view_item`, `select_size`, `avatar_move` y los automáticos de Google. Los 7 "usuarios" de esa mañana son las pruebas del equipo técnico (cada vez que se borraron las cookies contó como visitante nuevo).
+- Cada pedido a Google lleva solo la dirección de la página (`/`, `/prenda/102`, `/archivo`), el título, el evento y sus campos. Publicidad negada (`gcs=G101`, `npa=1`).
+- **Lo que se corrigió gracias a esta prueba:** con los ajustes de cookies escritos dentro del comando `config`, como también muestra la documentación de Google, el script real los ignoraba: las cookies salían como `_ga…` en `allka.com.ar` y las visitas llevaban el número de visitante de la tienda. Como comandos `set` antes de `js` sí los obedece. Ahora las cookies son `archivo_ga` y `archivo_ga_SMXHSYQ1M1` en `archivo.allka.com.ar`, con número de visitante propio, y las de la tienda quedan como estaban. Lo mismo pasaba con el ajuste que apaga la personalización de anuncios (la publicidad igual quedaba negada por el permiso). La primera publicación (commit `2e5d967`) estuvo unas nueve horas con ese defecto.
+- NO MEDIR con el script real: después de tocarlo no salió ningún pedido más a Google al mover el muñeco, bajar hasta el final ni cambiar de página; las dos cookies se borraron y el pie de página ofrece volver a medir. "Volver a medir" recarga y vuelve a medir.
+- Con la respuesta "no" guardada, la página siguiente no carga el script de Google.
+
 Pendiente de la medición:
 
 - **Falla que ya existía y encontró esta revisión, sin corregir todavía:** si el comprador cancela o reemplaza la compra desde su billetera mientras está pendiente, el sitio muestra "¡Listo! La pieza ya está en tu archivo" aunque no compró nada (después la pieza no aparece en su archivo; no se mueve plata). Hay que corregirlo con su prueba antes de aprobar la Fase 2.
 - El recorrido en navegador no corre en las pruebas automáticas de cada cambio.
 - La dirección `allka-archivo.vercel.app` también mide (es el mismo sitio público).
-- No se pudo probar con una billetera de verdad en el sitio público: lo que pasa después de conectar lo mide el recorrido local, no una visita real.
+- No se pudo probar con una billetera de verdad en el sitio público: lo que pasa después de conectar (compra, armario) lo mide el recorrido local, no una visita real. Tampoco se probó en un celular de verdad ni con Global Privacy Control en el sitio público (sí en las pruebas).
+- Para ver el detalle de cada evento en los informes (qué pieza, qué talle, qué paso falló) falta registrar esos campos como "dimensiones personalizadas" en la propiedad. Propuesto al dueño, sin hacer.
 
 Pendiente del sitio: fotos, videos, descripciones y tabla de talles reales (los carga allka); el catálogo hoy está en el código y en la Fase 4 pasa al panel de administración; ingreso con mail y pago con tarjeta (propuesta del dueño, a aprobar); acceso anticipado con la foto de holders de $FGM; ícono de la pestaña con el logo de allka.
 
