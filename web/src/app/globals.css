@@ -1,0 +1,126 @@
+/* Allka Archivo: black ground, white type, bold condensed headings (streetwear), small monospace details. */
+:root {
+  --ground: #000;
+  --ink: #fff;
+  --ink-2: #d4d4d4;
+  --ink-3: #a3a3a3;
+  --line: #262626;
+  --line-2: #444;
+  --display: "Archivo Variable", "Arial Narrow", Arial, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, monospace;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--ground); color: var(--ink); }
+body { font-family: var(--mono); font-size: 14px; line-height: 1.5; -webkit-font-smoothing: antialiased; }
+a { color: var(--ink); }
+a:hover { color: #bdbdbd; }
+button { font: inherit; }
+
+.page { max-width: 1080px; margin: 0 auto; }
+.display { font-family: var(--display); font-weight: 800; font-stretch: 62%; text-transform: uppercase; letter-spacing: 0; line-height: 0.95; }
+.muted { color: var(--ink-3); }
+.display.small { font-size: 14px; }
+.address { text-transform: none; font-family: var(--mono); font-weight: 600; font-size: 12px; }
+.soft { color: var(--ink-2); }
+.small { font-size: 12px; }
+.scan { background: linear-gradient(180deg, #111 0%, #060606 100%); }
+
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 44px; padding: 12px 18px; border: 1px solid var(--ink);
+  background: var(--ink); color: var(--ground); font-family: var(--display); font-weight: 800; font-stretch: 75%;
+  font-size: 16px; text-transform: uppercase; letter-spacing: 0.5px; text-decoration: none; cursor: pointer;
+}
+.btn:hover { background: #d9d9d9; color: var(--ground); }
+.btn[disabled] { background: #1a1a1a; border-color: #333; color: #777; cursor: not-allowed; }
+.btn-ghost { background: var(--ground); color: var(--ink); }
+.btn-ghost:hover { background: #111; color: var(--ink); }
+.btn-block { width: 100%; }
+
+.banner { background: var(--ink); color: var(--ground); text-align: center; font-size: 11px; padding: 6px 12px; font-family: var(--mono); font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; }
+.header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 20px; border-bottom: 1px solid var(--line); }
+.logo { font-family: var(--display); font-weight: 900; font-stretch: 62%; font-size: 26px; line-height: 0.85; text-transform: uppercase; text-decoration: none; }
+.nav { display: flex; align-items: center; gap: 14px; }
+.lang { background: none; border: none; color: var(--ink-3); font-size: 12px; cursor: pointer; padding: 8px 0; min-height: 44px; }
+.lang strong { color: var(--ink); font-weight: 600; }
+
+.section { padding: 28px 20px; }
+.hero { padding: 40px 20px 32px; display: flex; flex-direction: column; gap: 18px; border-bottom: 1px solid var(--line); }
+.hero h1 { margin: 0; font-size: 88px; line-height: 0.85; }
+@media (min-width: 760px) { .hero h1 { font-size: 132px; } }
+.status { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--ink-3); }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ink); display: inline-block; }
+.dot-hollow { background: none; border: 1px solid var(--ink); }
+
+.grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+@media (min-width: 760px) { .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.card { display: flex; flex-direction: column; gap: 8px; text-decoration: none; color: var(--ink); }
+.photo { aspect-ratio: 3 / 4; border: 1px solid #333; display: flex; align-items: flex-end; padding: 8px; }
+.row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.chips { display: flex; gap: 4px; flex-wrap: wrap; }
+.chip { border: 1px solid var(--line-2); padding: 1px 5px; font-size: 10px; color: var(--ink-3); }
+
+.box { margin: 8px 20px 0; border: 1px solid var(--ink); padding: 22px 18px; display: flex; flex-direction: column; gap: 18px; }
+.steps > div { display: flex; gap: 14px; }
+
+.product { display: grid; grid-template-columns: 1fr; }
+@media (min-width: 860px) { .product { grid-template-columns: 1fr 1fr; } }
+.gallery { min-height: 420px; border-bottom: 1px solid var(--line); display: flex; align-items: flex-end; justify-content: space-between; padding: 12px 16px; }
+.sizes { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.size { height: 44px; font-family: var(--display); font-weight: 800; font-stretch: 75%; font-size: 16px; cursor: pointer; border: 1px solid var(--line-2); background: var(--ground); color: var(--ink); }
+.size[aria-pressed="true"] { background: var(--ink); color: var(--ground); border-color: var(--ink); }
+.details > div { padding: 16px 0; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 6px; }
+.notice { border: 1px solid var(--line-2); padding: 12px; font-size: 12px; color: var(--ink-2); }
+.notice-strong { border-color: var(--ink); color: var(--ink); }
+
+.piece { display: flex; gap: 14px; }
+.piece .thumb { width: 120px; height: 160px; flex-shrink: 0; border: 1px solid #333; }
+
+.footer { margin-top: 24px; padding: 24px 20px 36px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; font-size: 11px; color: #8a8a8a; }
+
+/* Mi archivo: profile with the avatar, and the wardrobe. */
+.tabs { display: flex; border-bottom: 1px solid var(--line); }
+.tab { flex: 1; min-height: 48px; background: none; border: none; border-bottom: 2px solid transparent; color: var(--ink-3);
+  font-family: var(--display); font-weight: 800; font-stretch: 75%; font-size: 18px; text-transform: uppercase; cursor: pointer; }
+.tab[aria-pressed="true"] { color: var(--ink); border-bottom-color: var(--ink); }
+.avatar-stage { position: relative; height: 380px; border: 1px solid var(--line); background: radial-gradient(circle at 50% 35%, #1b1b1b 0%, #000 70%); touch-action: pan-y; }
+.avatar-stage canvas { display: block; width: 100%; height: 100%; }
+.avatar-hint { position: absolute; left: 12px; bottom: 10px; font-size: 11px; color: var(--ink-3); pointer-events: none; }
+.field { display: flex; gap: 8px; }
+.input { flex: 1; min-height: 44px; padding: 10px 12px; background: var(--ground); color: var(--ink); border: 1px solid var(--line-2); font-family: var(--mono); font-size: 16px; }
+.input:focus { outline: none; border-color: var(--ink); }
+.wardrobe { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+@media (min-width: 760px) { .wardrobe { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.hanger { display: flex; flex-direction: column; gap: 8px; }
+.hanger .photo { aspect-ratio: 3 / 4; }
+.hanger[data-worn="true"] .photo { border-color: var(--ink); }
+.swatch { width: 100%; height: 100%; }
+.nick { margin: 0; min-width: 0; font-size: clamp(28px, 10vw, 44px); overflow-wrap: anywhere; }
+.moves { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.moves .btn { padding: 12px 4px; font-size: 15px; }
+.colors { display: flex; gap: 8px; }
+.color { width: 44px; height: 44px; border: 1px solid var(--line-2); cursor: pointer; padding: 0; }
+.color[aria-pressed="true"] { outline: 2px solid var(--ink); outline-offset: 2px; }
+.sheet { position: fixed; inset: 0; z-index: 50; background: rgba(0, 0, 0, 0.92); display: flex; flex-direction: column; justify-content: center; gap: 14px; padding: 20px; }
+.sheet img { width: 100%; max-width: 480px; max-height: 70vh; object-fit: contain; align-self: center; border: 1px solid var(--line); }
+.sheet > div { width: 100%; max-width: 480px; align-self: center; }
+.garment-photo { padding: 14%; background: #1c1c1c; aspect-ratio: 1 / 1 !important; }
+.tap { display: inline-flex; align-items: center; min-height: 44px; }
+
+/* The measuring notice: stays at the bottom of the screen until it is answered. */
+.consent-slot { position: sticky; bottom: 0; z-index: 40; }
+.consent { display: flex; flex-direction: column; gap: 10px; padding: 14px 20px;
+  background: var(--ground); border-top: 1px solid var(--ink); font-size: 12px; color: var(--ink-2); }
+/* While it shows, whatever takes the keyboard's focus is scrolled clear of it. */
+html:has(.consent) { scroll-padding-bottom: 190px; }
+main:focus { outline: none; }
+/* A button that reads as a link (see PrivateLink). */
+.as-link { background: none; border: 0; padding: 0; color: var(--ink); text-decoration: underline; text-align: left; cursor: pointer; }
+.as-link:hover { color: #bdbdbd; }
+.consent > div { display: flex; gap: 8px; }
+.consent .btn { flex: 1; padding: 10px 8px; font-size: 14px; }
+@media (min-width: 760px) {
+  .consent { flex-direction: row; align-items: center; justify-content: space-between; }
+  .consent .btn { flex: none; padding: 10px 18px; }
+}

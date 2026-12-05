@@ -1,21 +1,24 @@
 # ESTADO — Allka Archivo
 
-Última actualización: 28/11/2026
+Última actualización: 03/12/2026
 
 Bitácora del proyecto: decisiones, avance y pendientes. Se lee al empezar cada sesión de trabajo, junto con [CLAUDE.md](CLAUDE.md) y [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md).
 
 ## Dónde estamos
 
 - Fase 0 terminada. La arquitectura se aprobó el 26/11/2026, ya corregida tras una revisión de seguridad independiente.
-- Fase 1 terminada (contratos). El dueño la aprobó el 28/11/2026. Falta pasar el código a la rama principal (botón **Merge** del pull request #1, lo hace el dueño).
+- Fase 1 terminada (contratos). El dueño la aprobó el 28/11/2026 y el 02/12/2026 pasó el código a la rama principal (pull request #1).
   - Hecho: proyecto Hardhat 3, pruebas automáticas en cada cambio (CI), el token de prueba `TestUSDT0` y los tres contratos (`Prenda`, `Venta` y `Mercado`) con sus tests. Cuatro revisiones independientes: una de `Prenda`, otra de `Venta`, `Mercado` y los tres juntos, una tercera de lo que cambió después y una cuarta de las correcciones de la tercera. Ninguna encontró fallas críticas ni altas; lo que encontraron está corregido o anotado como límite conocido. También están escritas las decisiones que el dueño aprobó el 26/11/2026.
   - Desplegado en la testnet de Conflux eSpace el 28/11/2026, desde la computadora del dueño, con el código publicado en ConfluxScan y un drop de prueba cargado (ver abajo).
+- Fase 2 en curso (sitio), en la rama `fase-2/sitio`. Hay una primera versión que lee los contratos de la testnet: el drop, la página de cada prenda con la compra en USDT0 y "Mi archivo". Falta que el dueño la pruebe desde el celular (ver "Sitio (Fase 2)").
+- Hoja de ruta propuesta el 02/12/2026, a pedido del dueño: [docs/HOJA_DE_RUTA.md](docs/HOJA_DE_RUTA.md). Siete etapas: cerrar lo pendiente, ingreso con mail, reventa, reclamo y panel, pago con tarjeta, seguridad con auditoría y mainnet, y mundo virtual. El dueño respondió "ok" el 02/12/2026, justo después de pasar la Fase 1 a `main`. Se tomó como ok a la dirección propia y al orden propuesto, con el ingreso con mail antes que la reventa. El código de la etapa siguiente espera a que apruebe la Fase 2. El pull request #2 (el sitio) apunta ahora a `main`.
 
 ## Decisiones tomadas
 
 1. Se empieza de cero en este repositorio.
 2. Versión 1: se cobra solo en la stablecoin USDT0. El pago con tarjeta y el acceso con mail pasan a la Etapa 2.
    - Propuesta del dueño el 28/11/2026, en definición: la mayoría de los clientes no conoce cripto. Se registran con su mail, el sitio les crea una billetera atada a su perfil y pagan con tarjeta; el paso en USDT0 y el minteo los hace FGM por detrás. Para los contratos: `Prenda` no cambia; hace falta un módulo de venta que compre a nombre de la billetera del cliente (pagado desde una billetera del servidor con poco saldo) y que FGM pague el gas. Abiertos: proveedor de billetera con mail compatible con Conflux eSpace (a verificar), procesador de pagos, cómo cobra en la reventa un vendedor que no usa cripto, contracargos, y si guardar billeteras o fondos de clientes exige registro ante la CNV como proveedor de servicios de activos virtuales (abogado y contador).
+   - Pedido del dueño el 02/12/2026: que el cliente pague con plata común y FGM cobre en USDT0 en Conflux, que entre con mail o con billetera, y que el personaje sirva en un mundo virtual para reuniones, pop-ups y eventos. Lo que hay que resolver, el orden propuesto y lo que se verificó ese día están en [docs/HOJA_DE_RUTA.md](docs/HOJA_DE_RUTA.md). Nada de eso está aprobado ni programado todavía.
 3. Reventa: solo en USDT0.
 4. Cada NFT es una prenda física concreta, con talle fijo. Toda prenda está terminada, etiquetada y guardada antes de que su drop salga a la venta.
    - Cambio del dueño el 28/11/2026: cada NFT es un diseño, no una pieza ya hecha. Hay un stock chico, compartido con allka.com.ar, y si hace falta la prenda se confecciona cuando se reclama, con un plazo de entrega de hasta 20 días. La foto del NFT es la real, con producción de foto y video, y la página muestra descripción y guía de talles como cualquier tienda de ropa. El talle se elige al reclamar (el sitio puede guardar el que se eligió al comprar como preferencia). No cambia los contratos: el talle viaja con el pedido de reclamo, fuera de la cadena.
@@ -23,6 +26,7 @@ Bitácora del proyecto: decisiones, avance y pendientes. Se lee al empezar cada 
 5. Guarda: unos meses gratis y después una cuota en USDT0 que paga quien reclama. El derecho a la prenda no vence.
 6. Transferencias: el NFT solo se mueve a través del Mercado del sitio. Interruptor de una sola vía para liberarlas más adelante.
 7. Comisión de reventa: 2%, fija en este Mercado. No se puede subir.
+   - Propuesta del 03/12/2026, sin decidir (salió de una evaluación financiera que pidió el dueño): sumar en la reventa una regalía para la marca, 3% para allka además del 2% de FGM, con 95% para el vendedor. `Prenda` no cambia: sería un `Mercado` nuevo con dos destinos de comisión, y se propone por escrito antes de escribirlo. Si se aprueba, tiene que estar antes de la auditoría externa. También sin decidir: una regla escrita para repartir cada venta primaria (reserva para confeccionar y enviar la prenda, impuestos, 2% de FGM) y quién paga la auditoría.
 8. Entrada anticipada a los drops para holders de $FGM (`0x630427E7241cB373F508D3b0c653d57280e5De81`): por foto de saldos tomada antes del drop, una prenda por billetera durante la ventana anticipada. El token no reparte ganancias.
 9. Red Conflux eSpace. Todo en testnet hasta nuevo aviso. Sin escrow. Datos de envío y de factura solo al reclamar.
 10. Sitio en inglés y español, primero celular, con Next.js sobre Vercel.
@@ -51,7 +55,7 @@ Para la Fase 4:
 - Quién paga el envío y los impuestos de aduana, y cómo.
 - A qué países se envía.
 - Qué pasa si un paquete se pierde después de quemar el NFT.
-- Dominio donde va a vivir el sitio.
+- Dominio donde va a vivir el sitio: `archivo.allka.com.ar`, creado el 02/12/2026. Por ahora muestra la versión de testnet.
 
 ## Diseño acordado para los contratos
 
@@ -275,6 +279,7 @@ Volver a verificar antes de usarlos. Fecha de la verificación entre paréntesis
 - OpenZeppelin Contracts: la versión auditada que instala npm es la 5.6.1 (26/11/2026). https://docs.openzeppelin.com/contracts/5.x
 - Librería `@openzeppelin/merkle-tree` 1.0.8, para armar la foto de saldos: las hojas llevan doble hash y van ordenadas, que es lo que espera `Venta`. Comprobado con un test que arma la foto con la librería y compra con sus pruebas (26/11/2026). https://github.com/OpenZeppelin/merkle-tree
 - Hardhat 3 es estable; versión instalada 3.23.0; pide Node.js 22.13 o posterior (26/11/2026). https://hardhat.org/docs/getting-started
+- Proveedores de pago con tarjeta, billeteras con mail, normas de consumo y de la CNV, y plataformas de mundo virtual (02/12/2026): la lista, con sus fuentes y con lo que quedó sin verificar, está en [docs/HOJA_DE_RUTA.md](docs/HOJA_DE_RUTA.md).
 
 ## Antes de mainnet
 
@@ -286,7 +291,14 @@ Volver a verificar antes de usarlos. Fecha de la verificación entre paréntesis
 - Vigilar los avisos de la cadena: drops nuevos (para compararlos con el catálogo), cambios de administración, de tesorería, de módulos y de Mercados. Con la llave de pausa a mano para frenar todo mientras la administración cierra un drop.
 - Decidir si retirar un módulo de venta tiene que ser para siempre, como apagar un Mercado.
 - Tomar las dos decisiones de la cuarta revisión: un tope de tiempo gratis por drop y una salida permanente si USDT0 dejara de funcionar.
+- Decidir tres propuestas del 05/12/2026. Salieron de una investigación de proyectos parecidos que pidió el dueño (Nike con RTFKT, StockX, Courtyard, Nifty Gateway y otros). Ninguna está aprobada:
+  - Que el certificado siga existiendo después del reclamo. Hoy el NFT se quema y la prenda entregada queda sin certificado. La idea: un chip en la prenda y un certificado de prenda entregada que cambie de dueño junto con ella. Toca los contratos: se propone por escrito antes de escribirlo y, si se aprueba, tiene que estar antes de la auditoría externa.
+  - Guardar las fotos y los datos de cada drop en un almacenamiento permanente, además del servidor propio. No toca los contratos: la dirección desde donde se sirven ya se puede cambiar y la huella sellada en cada drop permite comprobar que nada cambió. El servicio se elige verificando su documentación vigente.
+  - Escribir y publicar qué pasa si Allka Archivo cierra: plazo para reclamar, liberar las transferencias con el interruptor que ya existe y el código abierto para que otro pueda seguir. Necesita abogado.
+  - Fuera del código, la misma investigación propone una guía de comunicación (no prometer que el NFT va a valer más) y que los términos de uso los escriba un abogado.
 - Revisión legal y contable del modelo, términos y condiciones y política de privacidad.
+- Sitio: un límite de pedidos en el proveedor de hosting y un nodo propio o pago para las lecturas (el límite actual vive en la memoria de cada servidor); una política de seguridad de contenido completa; el texto de las condiciones de guarda revisado por un abogado.
+- Medición de visitas: **que un abogado revise el aviso de medición y la política de privacidad** (hoy el sitio avisa y deja elegir que no se mida; en Europa y en otros países, medir con cookies pide permiso antes; y una compra medida permite saber qué billetera compró); sumar los dominios de Google a la política de seguridad de contenido completa; y decidir si el script de Google sigue cargándose en las páginas donde se firma con plata de verdad o si la medición pasa al servidor (un script de otra empresa en esas páginas es un riesgo más, y entra en lo que mira la auditoría).
 
 ## Reglas técnicas de este proyecto
 
@@ -312,7 +324,109 @@ Para probar el despliegue en una red simulada: `npx hardhat ignition deploy igni
 
 Si la máquina no puede descargar el compilador de Solidity, se puede indicar uno local con la variable `ALLKA_SOLC_PATH` (binario nativo o `soljson.js` de la versión 0.8.38).
 
-Para desplegar en la testnet de Conflux eSpace, paso a paso: [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md). Después del despliegue, `npx hardhat ignition verify chain-71 --network confluxESpaceTestnet` publica el código en ConfluxScan y `npx hardhat run scripts/create-test-drop.ts --network confluxESpaceTestnet` carga un drop de prueba. Esos tres pasos todavía no se corrieron contra la testnet real.
+Para desplegar en la testnet de Conflux eSpace, paso a paso: [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md). Después del despliegue, `npx hardhat ignition verify chain-71 --network confluxESpaceTestnet` publica el código en ConfluxScan y `npx hardhat run scripts/create-test-drop.ts --network confluxESpaceTestnet` carga un drop de prueba. Los tres pasos ya se corrieron contra la testnet real (ver abajo).
+
+El sitio está en `web/`, con sus propias dependencias: `cd web && npm install && npm run dev`. Cómo probarlo contra una red local y qué variables usa: [web/README.md](web/README.md). Si cambian los contratos, `node scripts/export-abis.mjs` (desde la raíz, después de compilar) copia sus interfaces al sitio.
+
+## Sitio (Fase 2)
+
+Next.js 16 en `web/`, con wagmi y viem, fondo negro y letra pixel según la maqueta que aprobó el dueño. Español e inglés. Lee los contratos de la testnet a través de un relevo propio (`/api/rpc`) que solo deja pasar lecturas a nuestros contratos; las firmas las hace siempre la billetera del comprador.
+
+Qué hay:
+
+- Inicio: el drop actual, con el estado que dice el contrato (cuenta regresiva, en venta, acceso anticipado, pausada, vendida, cerrada) y el precio de cada pieza.
+- Página de cada prenda (`/prenda/101`): fotos (por ahora un recuadro), talle elegido (se guarda solo en ese navegador), precio, condiciones de guarda que fija el contrato, y la compra: conectar billetera, cambiar a la red Conflux, conseguir 50 USDT0 de prueba, autorizar el monto exacto y comprar. Antes de cada firma el sitio le pregunta a la red si la operación pasaría, así la billetera solo se abre para algo que puede funcionar. Si los datos de la página no coinciden con la huella que guarda el contrato, no ofrece comprar.
+- Mi archivo (`/archivo`): las piezas de la billetera conectada, el saldo en USDT0 y en CFX, y los botones PEDIR y REVENDER todavía desactivados (fases 3 y 4).
+
+Revisión independiente del sitio (28/11/2026), por un agente que no había visto el código. Encontró una falla alta y cinco medias; todas corregidas:
+
+1. Alta: el relevo de lecturas se podía saltear poniendo un valor vacío al principio de un pedido múltiple, y así mandar cualquier pedido al nodo. Ahora revisa cada pedido, lo arma de nuevo antes de reenviarlo, solo deja leer nuestros contratos, limita tamaño, tiempo de respuesta y cantidad de pedidos por minuto.
+2. Mientras cargaba, una prenda aparecía un instante como "cerrada" y el inicio como "agotado". Ahora muestra "cargando" y, si la red no responde, un aviso.
+3. Con la huella distinta el sitio avisaba "no la compres" pero dejaba comprar. Ahora no ofrece la compra.
+4. El comprador no veía las condiciones de guarda (en el drop de prueba: 30 días gratis, después 1 USDT0 cada 30 días, hasta 3). Ahora se muestran junto a la compra. **El texto final lo tiene que revisar un abogado.**
+5. Las firmas se pedían sin revisar antes; sin CFX para el gas el error parecía una cancelación. Ahora simula antes de firmar, avisa si falta CFX y enlaza al faucet de Conflux.
+6. Bajas: una compra en curso no se recuperaba al recargar la página, la espera no tenía límite, los precios se redondeaban a dos decimales, faltaban cabeceras de seguridad. Corregidas.
+
+El mismo revisor miró después las correcciones. Confirmó que funcionan y encontró cinco cosas más, corregidas: el aviso de "no pudimos leer la red" nunca aparecía (ahora cualquier lectura fallida lo muestra, también en Mi archivo); el filtro de lecturas se podía saltear con una "sobreescritura de estado" o pasando por el contrato multicall (ahora se rechazan y se revisa cada lectura dentro del multicall); el límite por visitante se podía esquivar (ahora usa la IP que pone Vercel y cuenta cada pedido de un lote); una compra lenta se podía mandar dos veces (ahora queda en pantalla con un botón para revisar de nuevo); el botón de USDT0 de prueba no simulaba antes ni tenía límite de espera.
+
+Qué se probó en el equipo técnico, con una red local de Hardhat y el sitio armado para esa red: las páginas responden; un recorrido completo de compra por el relevo del sitio (cuenta regresiva antes de abrir, "todavía no abrió", saldo cero, USDT0 de prueba, autorizar el monto exacto, precio cambiado, compra, la pieza queda en el archivo de quien compró, se pagó exactamente el precio, no queda autorización sobrante, la pieza pasa a "vendida", una segunda persona ve "alguien la compró antes" y compra otra); y los intentos de abuso del relevo, incluido el que encontró la revisión. El sitio también se armó para la testnet real.
+
+Publicado en Vercel el 28/11/2026: https://allka-archivo.vercel.app (proyecto `allka-archivo` en la cuenta del dueño, aparte de `allka-web`, que no se tocó). Carpeta `web`, Node 22, rama `fase-2/sitio`. La dirección `allka-archivo.vercel.app` queda abierta a cualquiera; las vistas previas de otras ramas siguen pidiendo sesión de Vercel. La rama principal de Vercel sigue siendo `main`: cada cambio en `fase-2/sitio` arma una vista previa, y para pasarlo a la dirección pública hay que publicarlo como producción (lo hace el equipo técnico desde la conexión con Vercel).
+
+Revisado en el Chrome del dueño contra la testnet real: el inicio muestra el drop 1 en venta con las tres piezas a US$ 5, y la página de la 101 muestra la guarda (30 días gratis, después 1 USDT0 cada 30 días, hasta 3), "datos verificados contra la red" y el botón para conectar la billetera.
+
+Dirección propia desde el 02/12/2026, con el ok del dueño: https://archivo.allka.com.ar, sumada al proyecto `allka-archivo` de Vercel. No se tocó ningún registro del dominio `allka.com.ar` (ya tenía un comodín que apunta a Vercel) ni el proyecto `allka-web`. La dirección `allka-archivo.vercel.app` sigue funcionando. Revisado ese día en el Chrome del dueño: el inicio muestra el drop leyendo la testnet (101 vendida, 102 y 103 en venta), la página de la 102 muestra la guarda y "datos de la pieza verificados contra la red", Mi archivo muestra el muñeco, las lecturas por `/api/rpc` responden y no hay errores en la consola. allka.com.ar sigue igual.
+
+Al pasar la Fase 1 a `main`, Vercel intentó publicar `main` y falló con "The specified Root Directory "web" does not exist": `main` todavía no tiene el sitio. La dirección pública no se cayó, siguió mostrando el último despliegue bueno. Va a fallar igual con cada cambio en `main` hasta que se una el pull request #2; después `main` publica sola. Publicado como producción el commit `955f6b8` de `fase-2/sitio`.
+
+Qué falta probar: tocar los botones con una billetera de verdad en un celular. Eso lo prueba el dueño.
+
+Cambios pedidos por el dueño el 30/11/2026, en la misma Fase 2:
+
+- Estilo: deja la letra pixel. Ahora es "streetwear": fondo negro, letra Archivo gruesa y angosta en mayúsculas para títulos y botones, y letra monoespaciada chica para los detalles.
+- Mi archivo pasa a tener arriba el avatar y el nick, y dos pestañas: MI ARMARIO (las piezas de la billetera, con VESTIR / SACAR, y PEDIR y REVENDER todavía apagados) y PERFIL (nick, acuñar el nick gratis todavía apagado, y la billetera). El avatar es un muñeco 3D base hecho con formas simples (three.js) que se gira con el dedo y se pone la pieza elegida; lo reemplazan los personajes de allka cuando estén. Cada prenda del catálogo tiene un "look" para el avatar (tipo y colores) hasta que tenga su modelo 3D.
+- El nick y la pieza puesta se guardan solo en ese celular (decisión del dueño para esta prueba); con las cuentas con mail pasan a la cuenta.
+- Se corrigió una falla que existía desde antes: al abrir una página con la billetera ya conectada, partes de la página no coincidían con lo que mandaba el servidor (error de React). Ahora todo lo que depende de la billetera espera a ese momento.
+
+Revisión independiente de estos cambios (30/11/2026): una falla alta y tres medias, corregidas. Alta: en un celular sin 3D (WebGL) toda la página dejaba de funcionar; ahora solo el recuadro del muñeco muestra un aviso y lo demás sigue, y hay una pantalla de error propia en vez de la de Next. Medias: deslizar hacia arriba sobre el muñeco no bajaba la página; un nick largo ensanchaba la página; cada visita dejaba un contexto 3D abierto. Bajas: el muñeco ya no se dibuja cuando no está a la vista ni cuando está quieto, el campo del nick no hace zoom en iPhone, los nicks con tilde escrita aparte se aceptan, la estampa se redibuja cuando carga la letra. Antes de "acuñar el nick" hace falta: normalizar letras, rechazar letras que imitan a otras (por ejemplo la "а" cirílica) y reservar nombres como allka o admin.
+
+Prueba nueva: `web/tests/ui_walkthrough.py` recorre el sitio como un comprador en pantalla de celular, con una billetera simulada conectada a la red local: conectar, USDT0 de prueba, autorizar, comprar, ver la pieza en el armario, vestir al muñeco, poner un nick, recargar, un nick de 20 letras, deslizar sobre el muñeco y un navegador sin 3D. Pasa entera y sin errores en la página.
+
+Pedido del dueño del 02/12/2026, perfil más interactivo con el drop camo:
+
+- Mi archivo tiene ahora tres pestañas: PROBADOR, MI ARMARIO y PERFIL. El probador funciona sin billetera, para cualquier visitante.
+- Probador: se le prueban al muñeco las prendas del drop camo (remera de algodón blanca o negra, musculosa de rib negra, mochila camuflada) y las piezas del archivo. Se combina arriba, abajo y accesorio a la vez; las del drop camo dicen "próximamente en el archivo" porque todavía no son NFT; las del archivo llevan a COMPRAR o dicen TUYA. El drop camo no tiene prendas de abajo: el lugar queda listo para cuando haya (por ejemplo el short BRB).
+- El muñeco saluda, gira y salta, y cambia de pose según la prenda de arriba. Arranca de tres cuartos para que se vea la mochila.
+- FOTO arma una imagen de 1080×1350 con el muñeco vestido, el nick y las prendas, lista para compartir (en el celular abre el menú de compartir) o guardar.
+- El look se guarda en el celular; si un visitante después conecta su billetera, se queda con el look que armó.
+- Las prendas son una versión simple (forma, color y estampa) hasta que haya modelos 3D y fotos reales.
+- Revisión independiente (02/12/2026): sin fallas altas. Corregido: sacarse todo volvía a poner el look del invitado; la foto podía mostrar como propia una pieza solo probada (ahora dice "probando" y la foto lleva PROBADOR); memoria de fotos sin liberar; nick largo cortado en la foto; foto borrosa (ahora se dibuja más nítida); la hoja de la foto no se cerraba con Escape ni tomaba el foco; botones de color de 32 px (ahora 44); los botones de movimiento quedaban activos sin 3D; una pieza vendida seguía diciendo COMPRAR (ahora VENDIDA).
+
+Aviso de MetaMask: al conectar en `allka-archivo.vercel.app`, MetaMask muestra "Continúa bajo tu propio riesgo" (posible phishing). El sitio no está en la lista pública de MetaMask; es su detección automática. Desde el 02/12/2026 el sitio tiene dirección propia, `archivo.allka.com.ar`. Falta que el dueño conecte su billetera ahí y diga si el aviso sigue saliendo. Si sigue, la ayuda de MetaMask indica reclamar un aviso sobre una dirección web por su chat de soporte, con la dirección marcada, la red, capturas y enlaces oficiales (https://support.metamask.io/configure/wallet/security-alerts/). El mensaje está redactado en la hoja de ruta del dueño. No se anuncia el sitio mientras salga el aviso.
+
+Medición de visitas (02/12/2026), a pedido del dueño ("seguir las interacciones con Google Analytics de ese dominio"):
+
+- Propiedad nueva de Google Analytics 4, "Allka Archivo", en la cuenta AllkaStudio del dueño, con un flujo web para `https://archivo.allka.com.ar` (ID de medición `G-SMXHSYQ1M1`). El dueño eligió propiedad aparte para que estas visitas de prueba no se mezclen con los números de la tienda. La creó el equipo técnico desde el Chrome del dueño (sesión jhassiel); zona horaria de Argentina, moneda dólar. La propiedad de allka.com.ar no se tocó.
+- En esa propiedad, la medición mejorada quedó solo con páginas vistas, desplazamientos y video. Se apagaron clics de salida, búsqueda en el sitio, formularios y descargas. No hay que volver a prenderlos.
+- El sitio carga el script de Google directo, sin Google Tag Manager. Google ofrecía instalarlo con un contenedor de Tag Manager y no se usó: con Tag Manager, cualquiera con acceso a esa cuenta podría poner código en las páginas donde se firma.
+- Solo mide el sitio público (producción en Vercel). Vistas previas, pruebas y máquinas locales no le piden nada a Google.
+- Qué se mide: páginas vistas, ver una prenda, elegir talle, tocar conectar, billetera conectada (sin decir cuál), cambio de red, USDT0 de prueba, empezar la compra, autorización confirmada, tocar comprar, compra confirmada (pieza y precio), errores de compra (en qué paso y cuál mensaje), probarse una prenda, movimientos del muñeco, foto, compartir o guardar la foto, pestañas de Mi archivo, nick guardado (no cuál) y cambio de idioma.
+- Qué no se manda: la dirección de la billetera, el nick y el identificador de una operación. Cada evento tiene sus campos fijos y un filtro final descarta lo que se parezca a una dirección. Los enlaces al explorador que nombran una billetera o una operación pasaron a ser botones, para que la dirección no quede escrita en la página. Sin publicidad: Google signals y personalización de anuncios apagados, permiso de cookies de anuncios negado.
+- **Límite que el dueño tiene que conocer:** una compra medida dice qué pieza se compró. Cada pieza es única y su compra es pública en la red, así que quien lea los datos de Analytics (el dueño, quien él autorice y Google) puede saber qué billetera la compró. El aviso al visitante lo dice. **Decisión del dueño:** seguir midiendo las compras en Analytics (recomendado mientras dure la prueba, para ver en qué paso se cae la gente) o no medirlas ahí y contar las ventas desde la red. **Para abogado**, junto con el aviso.
+- Cookies propias del Archivo (`archivo_ga…`), que valen solo para su dirección: la tienda de allka.com.ar y el Archivo no comparten el número de visitante.
+- El visitante ve abajo un aviso con ENTENDIDO y NO MEDIR. NO MEDIR corta la medición en el momento, borra esas cookies y queda guardado en ese navegador; desde el pie de página se vuelve a prender. No se mide ni se carga el script si el navegador manda la señal Global Privacy Control o no deja guardar la respuesta.
+- Detalle para quien programe: [web/README.md](web/README.md), "Medición de visitas".
+
+Revisión independiente de la medición (02/12/2026), por un agente que no había visto el código. Dos fallas altas y varias medias, corregidas antes de publicar:
+
+1. Alta: el aviso decía "la dirección de tu billetera nunca se envía", pero una compra medida permite saber la billetera por la red (el límite de arriba). Se corrigió el texto del aviso y quedó como decisión del dueño y punto para el abogado. Desde el armario ya no se manda qué pieza se pone el muñeco.
+2. Alta: en el recorrido de prueba, uno de los navegadores simulados no tenía reemplazado el script de Google. Se comprobó que el navegador de las pruebas no llega a Google desde este entorno, así que no salió ningún dato; ahora todos los navegadores de la prueba lo tienen reemplazado y además no pueden resolver las direcciones de Google.
+3. Una compra o una autorización cancelada o reemplazada desde la billetera se contaba como hecha. Ahora solo se cuenta si la red confirmó esa misma operación.
+4. Las cookies se compartían con la tienda (mismo número de visitante en las dos propiedades). Ahora son propias del Archivo y se borran con NO MEDIR.
+5. Un navegador que no deja guardar datos se medía igual y no podía decir que no. Ahora no se mide.
+6. Dos nombres de campos coincidían con nombres que usa Google (`source`, `language`): cambiados. "Billetera conectada" mandaba siempre el mismo valor: se sacó.
+7. El aviso no se anunciaba a los lectores de pantalla y dejaba el teclado sin lugar al cerrarse: corregido.
+8. Bajas: "empezar la compra" podía contarse dos veces; tocar la pestaña ya abierta contaba; un nombre de prenda con medidas ("30x180cm") se descartaba como si fuera una dirección; pruebas nuevas del arranque de la medición.
+
+Qué se probó de la medición: las pruebas automáticas (16, en cada cambio) y el recorrido en navegador en sus dos formas, con todo en verde: armado como siempre, el sitio no le pide nada a Google; armado con la medición, cada paso se cuenta una vez, una sola compra de 5 dólares de la pieza 101, nada que se parezca a una billetera, un hash o el nick llega a Google, el aviso, NO MEDIR (en la misma página y en las siguientes) y Global Privacy Control.
+
+Comprobado en el sitio público con el script real de Google, en el Chrome del dueño y sin conectar billetera (03/12/2026, commit `f966026` publicado como producción):
+
+- El aviso aparece abajo. Las visitas llegan a la propiedad "Allka Archivo": en Tiempo real se vieron `page_view`, `view_item`, `select_size`, `avatar_move` y los automáticos de Google. Los 7 "usuarios" de esa mañana son las pruebas del equipo técnico (cada vez que se borraron las cookies contó como visitante nuevo).
+- Cada pedido a Google lleva solo la dirección de la página (`/`, `/prenda/102`, `/archivo`), el título, el evento y sus campos. Publicidad negada (`gcs=G101`, `npa=1`).
+- **Lo que se corrigió gracias a esta prueba:** con los ajustes de cookies escritos dentro del comando `config`, como también muestra la documentación de Google, el script real los ignoraba: las cookies salían como `_ga…` en `allka.com.ar` y las visitas llevaban el número de visitante de la tienda. Como comandos `set` antes de `js` sí los obedece. Ahora las cookies son `archivo_ga` y `archivo_ga_SMXHSYQ1M1` en `archivo.allka.com.ar`, con número de visitante propio, y las de la tienda quedan como estaban. Lo mismo pasaba con el ajuste que apaga la personalización de anuncios (la publicidad igual quedaba negada por el permiso). La primera publicación (commit `2e5d967`) estuvo unas nueve horas con ese defecto.
+- NO MEDIR con el script real: después de tocarlo no salió ningún pedido más a Google al mover el muñeco, bajar hasta el final ni cambiar de página; las dos cookies se borraron y el pie de página ofrece volver a medir. "Volver a medir" recarga y vuelve a medir.
+- Con la respuesta "no" guardada, la página siguiente no carga el script de Google.
+
+Pendiente de la medición:
+
+- **Falla que ya existía y encontró esta revisión, sin corregir todavía:** si el comprador cancela o reemplaza la compra desde su billetera mientras está pendiente, el sitio muestra "¡Listo! La pieza ya está en tu archivo" aunque no compró nada (después la pieza no aparece en su archivo; no se mueve plata). Hay que corregirlo con su prueba antes de aprobar la Fase 2.
+- El recorrido en navegador no corre en las pruebas automáticas de cada cambio.
+- La dirección `allka-archivo.vercel.app` también mide (es el mismo sitio público).
+- No se pudo probar con una billetera de verdad en el sitio público: lo que pasa después de conectar (compra, armario) lo mide el recorrido local, no una visita real. Tampoco se probó en un celular de verdad ni con Global Privacy Control en el sitio público (sí en las pruebas).
+- Para ver el detalle de cada evento en los informes (qué pieza, qué talle, qué paso falló) falta registrar esos campos como "dimensiones personalizadas" en la propiedad. Propuesto al dueño, sin hacer.
+
+Pendiente del sitio: fotos, videos, descripciones y tabla de talles reales (los carga allka); el catálogo hoy está en el código y en la Fase 4 pasa al panel de administración; ingreso con mail y pago con tarjeta (propuesta del dueño, a aprobar); acceso anticipado con la foto de holders de $FGM; ícono de la pestaña con el logo de allka.
 
 ## Allka Archivo Genesis (Conflux Arena)
 
@@ -342,4 +456,12 @@ Drop de prueba 1 cargado con `scripts/create-test-drop.ts`: prendas 101, 102 y 1
 
 ## Próximos pasos
 
-1. Fase 2: sitio con drops y compra en USDT0. No espera la respuesta de Conflux sobre el pago con tarjeta: eso va en un módulo de venta aparte, más adelante.
+El orden completo está en [docs/HOJA_DE_RUTA.md](docs/HOJA_DE_RUTA.md). Lo inmediato:
+
+1. El dueño prueba https://archivo.allka.com.ar desde el celular con MetaMask (pestaña Explorar de la barra de abajo) o Fluent: comprar una prenda de prueba (la 102 o la 103; la 101 figura vendida) y verla en Mi archivo; una segunda persona compra otra. Con eso decide si aprueba la Fase 2 y dice si el aviso de MetaMask sigue saliendo en la dirección nueva.
+2. Si el aviso sigue: el dueño manda el pedido de revisión por el chat de soporte de MetaMask.
+   Antes de que el dueño apruebe la Fase 2, el equipo técnico corrige la falla de la compra cancelada desde la billetera (ver "Pendiente de la medición") y el dueño decide si Analytics sigue midiendo las compras.
+3. Con la Fase 2 aprobada: el dueño une el pull request #2 a `main` (botones **Ready for review**, **Merge pull request** y **Confirm merge**).
+4. Después, la etapa siguiente de la hoja de ruta: el ingreso con mail. Antes de programar: cuenta del dueño en el proveedor y propuesta escrita de cómo se paga el gas.
+5. En paralelo, a cargo del dueño: consulta a Conflux y a Alchemy Pay por el pago con tarjeta, preguntas al abogado y al contador, elegir el primer muñeco y juntar el catálogo del primer drop real.
+6. Antes de programar el pago con tarjeta: propuesta escrita del módulo de venta que compra a nombre del cliente, para que el dueño la apruebe.
