@@ -9,6 +9,7 @@ import { useBalance, useDisconnect, useReadContracts } from "wagmi";
 import { prendaAbi } from "@/abi/prenda";
 import { testUsdt0Abi } from "@/abi/testUsdt0";
 import { catalog, dropOfGarment, garmentOf } from "@/catalog";
+import { resalePathOf } from "@/catalog/resale";
 import {
   lookOf,
   wearableById,
@@ -463,11 +464,13 @@ export function ArchiveView() {
                         <button type="button" className="btn btn-ghost" disabled title={t("soon")} style={{ flex: 1, fontSize: 13, padding: "10px 6px" }}>
                           {t("order")}
                         </button>
-                        <button type="button" className="btn btn-ghost" disabled title={t("soon")} style={{ flex: 1, fontSize: 13, padding: "10px 6px" }}>
+                        <Link href={resalePathOf(tokenId)} className="btn btn-ghost" style={{ flex: 1, fontSize: 13, padding: "10px 6px" }}>
                           {t("resell")}
-                        </button>
+                        </Link>
                       </div>
-                      <span className="small muted">{t("soon")}</span>
+                      <span className="small muted">
+                        {t("order")}: {t("soon").toLowerCase()}
+                      </span>
                     </article>
                   );
                 })}

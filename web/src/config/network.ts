@@ -18,6 +18,11 @@ export interface Network {
   testToken: boolean;
   /** Where to get test CFX for gas, on test networks. */
   faucetUrl: string | null;
+  /**
+   * Whether `contracts.mercado` is the market with the share of the brand and with offers to buy a design. Where it
+   * is not there yet, the resale pages show sample data and nothing can be signed from them.
+   */
+  resale: boolean;
   contracts: {
     prenda: Address;
     venta: Address;
@@ -42,6 +47,9 @@ const networks: Record<NetworkName, () => Network> = {
     explorerUrl: "https://evmtestnet.confluxscan.org",
     testToken: confluxESpaceTestnet.testnet === true,
     faucetUrl: "https://efaucet.confluxnetwork.org/",
+    // The market below is the first one (2% to the treasury, no offers to buy). Once the new one is deployed with
+    // ignition/modules/ReplaceMarket.ts, its address goes below and this becomes true.
+    resale: false,
     contracts: {
       prenda: "0xB547516c3E028b9eF74d17Da0919DCa60C5bB5BF",
       venta: "0x5eC50edaa37B336dF0C5b609c8a1Bd68FC3B0a8B",
@@ -57,6 +65,7 @@ const networks: Record<NetworkName, () => Network> = {
     explorerUrl: process.env.NEXT_PUBLIC_LOCAL_EXPLORER ?? null,
     testToken: localChain.testnet === true,
     faucetUrl: null,
+    resale: true,
     contracts: {
       prenda: required(process.env.NEXT_PUBLIC_LOCAL_PRENDA, "NEXT_PUBLIC_LOCAL_PRENDA"),
       venta: required(process.env.NEXT_PUBLIC_LOCAL_VENTA, "NEXT_PUBLIC_LOCAL_VENTA"),
