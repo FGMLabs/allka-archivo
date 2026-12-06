@@ -171,6 +171,75 @@ En cada página se ve el contrato, su código (si el paso 9 salió bien) y todo 
 
 Comprar desde el explorador es posible pero incómodo: hay que fabricar USDT0 de prueba, autorizar el monto y comprar, escribiendo cada dato a mano. La forma cómoda de comprar desde el celular llega con el sitio, en la Fase 2.
 
+## Cambiar el Mercado por el nuevo (reventa con regalía y ofertas de compra)
+
+Esto es para la testnet ya desplegada el 28/11/2026. Pone un Mercado nuevo al lado del contrato de las prendas y apaga el anterior. Los demás contratos no se tocan y las prendas ya compradas siguen igual.
+
+Qué cambia con el Mercado nuevo: cada reventa reparte 95% al vendedor, 3% a la marca y 2% a FGM, y se pueden dejar ofertas de compra por un diseño. En la testnet, la cuenta de la marca es la misma cuenta de prueba que desplegó.
+
+Apagar un Mercado no se puede deshacer. Si alguien había publicado una prenda en el Mercado anterior, esa publicación ya no se puede comprar: la prenda sigue siendo de su dueño, que la publica de nuevo en el Mercado nuevo. Es una red de prueba, sin plata real.
+
+1. Abrí PowerShell y entrá a la carpeta del proyecto, la misma desde la que desplegaste (ahí están guardadas las direcciones y la clave cifrada):
+
+```
+cd $HOME\Desktop\allka-archivo
+```
+
+2. Traé el código nuevo:
+
+```
+git fetch
+```
+
+```
+git checkout fase-3/reventa
+```
+
+```
+git pull
+```
+
+```
+npm install
+```
+
+3. (Opcional) Corré las pruebas: `npx hardhat test`. Tarda unos minutos y tiene que terminar con `passing` y sin `failing`.
+
+4. Desplegá el Mercado nuevo:
+
+```
+npx hardhat ignition deploy ignition/modules/ReplaceMarket.ts --network confluxESpaceTestnet --deployment-id chain-71-mercado-2 --parameters ignition/parameters/chain-71-mercado-2.json
+```
+
+El archivo `ignition/parameters/chain-71-mercado-2.json` dice qué Mercado se apaga: el del 28/11 (`0xeD6D…B7A0`). Sin la parte `--parameters`, el comando se frena antes de hacer nada y avisa que le falta `prenda` o `previousMarket`.
+
+Pide la contraseña del almacén y pregunta `Confirm deploy to network confluxESpaceTestnet (71)?`: escribí `y` y Enter. Hace tres cosas: publica el Mercado nuevo, lo autoriza en el contrato de las prendas y apaga el anterior. Al final dice `successfully deployed` y muestra la dirección de `Mercado`. Copiá esa línea y pasásela al equipo técnico: con esa dirección se conecta la pantalla de reventa del sitio.
+
+Si se corta en el último paso (apagar el Mercado anterior), el Mercado nuevo ya quedó autorizado y el viejo sigue prendido: repetí el mismo comando, que sigue desde donde quedó. Si vuelve a fallar, pasale el texto del error al equipo técnico.
+
+Con la dirección que le pases, el equipo técnico comprueba leyendo el contrato de las prendas que el Mercado nuevo quedó autorizado y el anterior apagado.
+
+5. Publicá el código en el explorador:
+
+```
+npx hardhat ignition verify chain-71-mercado-2 --network confluxESpaceTestnet
+```
+
+6. Cargá el segundo drop de prueba, que trae dos diseños de tres prendas cada uno (201 a 203 y 204 a 206). Hace falta para probar las ofertas por diseño:
+
+```
+npx hardhat run scripts/create-test-drop.ts --network confluxESpaceTestnet
+```
+
+El programa dice a qué hora abre: unos doce minutos después.
+
+Notas:
+
+- La parte `--deployment-id chain-71-mercado-2` guarda este despliegue en su propia carpeta (`ignition\deployments\chain-71-mercado-2`), sin tocar la del despliegue original. Si te la olvidaste, el cambio de Mercado se hace igual y queda anotado en la carpeta original: en el paso 5 poné `chain-71` en lugar de `chain-71-mercado-2`.
+- El comando del paso 4 se corre una sola vez. Repetirlo cuando ya terminó bien no hace nada (dice `Nothing new to deploy`).
+- Para un cambio de Mercado futuro hace falta otro `--deployment-id` y otro archivo de parámetros, que nombre el Mercado vigente en ese momento. Si nombrara uno que ya está apagado, el Mercado nuevo quedaría autorizado junto al vigente y el último paso fallaría. El equipo técnico prepara ese archivo y comprueba antes, leyendo el contrato de las prendas, que el Mercado que nombra sigue autorizado.
+- Este módulo es solo para redes de prueba. En mainnet la administración es otra cuenta, guardada aparte, y cambiar un Mercado tiene su propio procedimiento.
+
 ## Si algo falla
 
 - Copiá el texto del error (lo que aparece en rojo o después de la palabra `Error`) y pasáselo al equipo técnico. Nunca copies la clave privada ni la contraseña del almacén.
@@ -183,3 +252,4 @@ Comprar desde el explorador es posible pero incómodo: hay que fabricar USDT0 de
 
 - La mainnet. No está configurada a propósito: el despliegue real lleva otros valores, otra cuenta de administración y pasa antes por la auditoría externa.
 - Los pasos 8 a 10 se probaron en una red simulada. Contra la testnet real se prueban por primera vez al seguir esta guía.
+- El cambio de Mercado se ensayó el 06/12/2026 con estos mismos comandos contra una red local que se comporta como la testnet (el mismo número de cadena, 71), partiendo de un despliegue hecho con el código del 28/11/2026. Resultado: el Mercado nuevo quedó autorizado, el anterior apagado, la carpeta del despliegue original sin tocar y el segundo drop cargado; también funcionó sin la parte `--deployment-id`. Contra la testnet real se prueba por primera vez al seguir esta guía. El paso 5 (publicar el código en el explorador) no se pudo ensayar, porque necesita el explorador real.

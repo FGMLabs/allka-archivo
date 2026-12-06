@@ -11,6 +11,7 @@ Bitácora del proyecto: decisiones, avance y pendientes. Se lee al empezar cada 
   - Hecho: proyecto Hardhat 3, pruebas automáticas en cada cambio (CI), el token de prueba `TestUSDT0` y los tres contratos (`Prenda`, `Venta` y `Mercado`) con sus tests. Cuatro revisiones independientes: una de `Prenda`, otra de `Venta`, `Mercado` y los tres juntos, una tercera de lo que cambió después y una cuarta de las correcciones de la tercera. Ninguna encontró fallas críticas ni altas; lo que encontraron está corregido o anotado como límite conocido. También están escritas las decisiones que el dueño aprobó el 26/11/2026.
   - Desplegado en la testnet de Conflux eSpace el 28/11/2026, desde la computadora del dueño, con el código publicado en ConfluxScan y un drop de prueba cargado (ver abajo).
 - Fase 2 en curso (sitio), en la rama `fase-2/sitio`. Hay una primera versión que lee los contratos de la testnet: el drop, la página de cada prenda con la compra en USDT0 y "Mi archivo". Falta que el dueño la pruebe desde el celular (ver "Sitio (Fase 2)").
+- Reventa (Fase 3) adelantada a pedido del dueño. El 05/12/2026 eligió la opción A del consejo sobre el mercado de reventa (regalía para la marca y ofertas de compra por diseño, juntas en un Mercado nuevo) y pidió avanzar con el código y ver cómo quedaría en la página, sin esperar a aprobar la Fase 2. Se hizo en una rama aparte, `fase-3/reventa`, para no mezclarlo con la Fase 2, que sigue pendiente de su prueba. Hecho: el Mercado nuevo con sus tests y dos revisiones independientes (la quinta y la sexta), y la pantalla de reventa del sitio, que hoy se ve con datos de ejemplo. Falta: que el dueño despliegue el Mercado nuevo en la testnet y lo pruebe desde el celular (ver "Reventa (Fase 3)").
 - Hoja de ruta propuesta el 02/12/2026, a pedido del dueño: [docs/HOJA_DE_RUTA.md](docs/HOJA_DE_RUTA.md). Siete etapas: cerrar lo pendiente, ingreso con mail, reventa, reclamo y panel, pago con tarjeta, seguridad con auditoría y mainnet, y mundo virtual. El dueño respondió "ok" el 02/12/2026, justo después de pasar la Fase 1 a `main`. Se tomó como ok a la dirección propia y al orden propuesto, con el ingreso con mail antes que la reventa. El código de la etapa siguiente espera a que apruebe la Fase 2. El pull request #2 (el sitio) apunta ahora a `main`.
 
 ## Decisiones tomadas
@@ -25,18 +26,23 @@ Bitácora del proyecto: decisiones, avance y pendientes. Se lee al empezar cada 
    - Queda por definir: si se mantiene la cuota de guarda. El plazo de 20 días va en los términos de uso (abogado).
 5. Guarda: unos meses gratis y después una cuota en USDT0 que paga quien reclama. El derecho a la prenda no vence.
 6. Transferencias: el NFT solo se mueve a través del Mercado del sitio. Interruptor de una sola vía para liberarlas más adelante.
-7. Comisión de reventa: 2%, fija en este Mercado. No se puede subir.
-   - Propuesta del 03/12/2026, sin decidir (salió de una evaluación financiera que pidió el dueño): sumar en la reventa una regalía para la marca, 3% para allka además del 2% de FGM, con 95% para el vendedor. `Prenda` no cambia: sería un `Mercado` nuevo con dos destinos de comisión, y se propone por escrito antes de escribirlo. Si se aprueba, tiene que estar antes de la auditoría externa. También sin decidir: una regla escrita para repartir cada venta primaria (reserva para confeccionar y enviar la prenda, impuestos, 2% de FGM) y quién paga la auditoría.
-   - Propuesta del 05/12/2026, sin decidir (el dueño pidió un consejo sobre cómo debería ser el mercado de reventa): mostrar la reventa por diseño y no por pieza, porque el talle se elige al reclamar y todos los NFT de un diseño dan el mismo derecho. Cada diseño muestra el menor precio pedido y la mejor oferta. Para eso faltan las ofertas de compra: el comprador deja un precio para cualquier NFT de un drop y un vendedor la acepta en un paso. Sigue sin custodia: la oferta vale mientras el comprador tenga el saldo y el permiso en USDT0. Con el mismo mecanismo, allka podría dejar una oferta de recompra en cada diseño (decisión comercial: necesita números y abogado, y nunca se presenta como garantizada). Las ofertas de compra irían en el mismo `Mercado` nuevo que la regalía, antes de la auditoría externa; se proponen por escrito antes de escribirlas. Se descartó proponer subastas, topes de precio, órdenes firmadas fuera de la cadena y abrir las transferencias a mercados de afuera.
+7. Comisión de reventa: 5% en total, fija en el Mercado nuevo: 3% para la marca (allka) y 2% para FGM. El vendedor recibe 95%. No se puede subir. Lo decidió el dueño el 05/12/2026 (opción A), junto con las ofertas de compra por diseño.
+   - Cómo se llegó: una evaluación financiera que pidió el dueño propuso el 03/12/2026 sumar la regalía de la marca. El 05/12/2026, a pedido del dueño, se aconsejó mostrar la reventa por diseño y no por pieza (el talle se elige al reclamar y todos los NFT de un diseño dan el mismo derecho), con el menor precio pedido y la mejor oferta de cada diseño, y para eso sumar ofertas de compra. El dueño eligió hacer las dos cosas juntas.
+   - Qué es una oferta de compra: el comprador deja un precio por un diseño y el dueño de una de esas prendas la acepta en un paso. Sigue sin custodia: la oferta vale mientras el comprador tenga el saldo y el permiso en USDT0.
+   - El Mercado que está en la testnet desde el 28/11/2026 es el anterior (2%, sin ofertas) hasta que el dueño despliegue el nuevo.
+   - Sin decidir: que allka deje una oferta de recompra en cada diseño con este mismo mecanismo (decisión comercial: necesita números y abogado, y nunca se presenta como garantizada); una regla escrita para repartir cada venta primaria (reserva para confeccionar y enviar la prenda, impuestos, 2% de FGM); y quién paga la auditoría.
+   - Se descartó proponer subastas, topes de precio, órdenes firmadas fuera de la cadena y abrir las transferencias a mercados de afuera. También mostrar un "último precio": dos billeteras de una misma persona lo pueden fabricar con una venta entre ellas, así que el sitio muestra solo precios que se pueden tomar.
 8. Entrada anticipada a los drops para holders de $FGM (`0x630427E7241cB373F508D3b0c653d57280e5De81`): por foto de saldos tomada antes del drop, una prenda por billetera durante la ventana anticipada. El token no reparte ganancias.
 9. Red Conflux eSpace. Todo en testnet hasta nuevo aviso. Sin escrow. Datos de envío y de factura solo al reclamar.
 10. Sitio en inglés y español, primero celular, con Next.js sobre Vercel.
 11. Repositorio público en la organización FGM Labs, con licencia MIT.
 12. `Prenda` suma cuatro protecciones: perdón de guarda para todas las prendas a la vez, cambio de tesorería que la billetera nueva tiene que confirmar, una llave que solo puede pausar, y un reclamo que lleva el número del pedido.
 13. Un drop que ya abrió se puede cerrar para dejar de vender lo que queda.
-14. Una oferta de reventa dura como máximo 30 días.
+14. Una publicación de reventa dura como máximo 30 días. Una oferta de compra, también.
 
 Las decisiones 12 a 14 son del 26/11/2026. El dueño las aprobó aclarando que, mientras todo esté en testnet, se pueden corregir.
+
+Sobre las palabras: hasta el 05/12/2026 este archivo decía "oferta" cuando un dueño ponía su prenda en venta. Desde que existen las ofertas de compra, eso se llama **publicación** (la hace quien vende) y **oferta** es la de quien quiere comprar. Las revisiones anteriores al 06/12/2026 quedaron escritas con la palabra de antes.
 
 ## Números por definir
 
@@ -49,7 +55,7 @@ Se cargan por drop. En testnet se usan valores de prueba.
 Se fijan al desplegar cada módulo y después no se pueden cambiar (para cambiarlos se despliega un módulo nuevo):
 
 - `Venta`: precio mínimo de una prenda, tope máximo de guarda que puede poner un drop y demora mínima entre cargar un drop y que abra. El contrato no acepta menos de 24 horas, salvo en la testnet de Conflux eSpace y en la red simulada de las pruebas.
-- `Mercado`: precio mínimo de una oferta. La duración máxima de una oferta, 30 días, quedó escrita como constante en el contrato.
+- `Mercado`: precio mínimo de una publicación o de una oferta, y la cuenta de la marca, que recibe el 3% (después solo esa misma cuenta puede pasarle el lugar a otra). La duración máxima de publicaciones y ofertas (30 días), los dos porcentajes y el máximo de 100 ofertas por diseño están escritos como constantes en el contrato.
 
 Para la Fase 4:
 
@@ -66,7 +72,7 @@ Para la Fase 4:
 - Drops: precio mínimo y guarda máxima en el contrato; apertura al menos 24 horas después de crear (el contrato lo exige fuera de la testnet); se puede cerrar en cualquier momento, antes o después de abrir; un número de NFT se vende una sola vez y un número quemado no se vuelve a crear.
 - Entrada anticipada: la foto de saldos se publica como una raíz de Merkle por drop; cada billetera de la lista compra una prenda en la ventana anticipada.
 - Compra con precio esperado y nombrando el drop; reclamo con guarda máxima aceptada; aprobaciones por el monto exacto; los contratos cobran solo de quien llama y nunca tienen saldo.
-- Publicaciones: al comprar se verifica que el vendedor siga siendo el dueño; una publicación deja de valer si el NFT cambió de manos, si venció, si el vendedor le quitó al Mercado el permiso sobre todos sus NFT o si se le quitó el permiso de ese NFT; no revive; precio mínimo; comisión constante del 2%.
+- Publicaciones: al comprar se verifica que el vendedor siga siendo el dueño; una publicación deja de valer si el NFT cambió de manos, si venció, si el vendedor le quitó al Mercado el permiso sobre todos sus NFT o si se le quitó el permiso de ese NFT; no revive; precio mínimo; comisión constante (2% en el primer Mercado; 3% para la marca y 2% para la tesorería en el nuevo).
 - Guarda: período gratis desde la venta original; una cuota por cada 30 días cumplidos después; máximo obligatorio por drop; la administración solo puede bajarla, a una prenda o a todas a la vez, y cada perdón llega como mucho a dos años desde ese momento. Si la guarda es cero, el reclamo no llama al token.
 - Reclamo: antes de la quema el sitio valida el país y guarda los datos de envío con un número de pedido; la quema nombra ese número; el pedido se confirma solo desde el evento de quema en la cadena; los datos se pueden corregir hasta el despacho, con la firma de la billetera que quemó; se despacha con el bloque finalizado.
 - La pausa frena compras y reventa. Los reclamos no se pausan. Pausar lo pueden hacer la administración y la llave de pausa; reanudar, solo la administración.
@@ -166,12 +172,28 @@ Pendientes que salieron al escribirlo:
 - La demora mínima se fija al desplegar. El contrato no acepta menos de 24 horas, salvo en la testnet de Conflux eSpace y en la red simulada de las pruebas, donde se usa una corta para probar.
 - Una prenda que este módulo vendió no puede volver a un drop, ni siquiera mientras se la está cobrando.
 
-`Mercado` (la reventa):
+`Mercado` (la reventa), como quedó el 06/12/2026. El que está en la testnet desde el 28/11/2026 es el anterior: 98% al vendedor y 2% a la tesorería, sin ofertas de compra.
 
-- El NFT se queda en la billetera de su dueño hasta que se vende. El contrato nunca tiene plata ni NFT.
-- Para publicar hay que haberle dado permiso al Mercado antes. Publicar de nuevo cambia la oferta. Una oferta dura como máximo 30 días.
-- Al comprar se reparte el pago: 98% al vendedor y 2% a la tesorería. La comisión está escrita como constante y no hay nadie que administre el contrato: no se puede cambiar. Si un precio no da una comisión exacta, se redondea a favor del vendedor.
-- Una oferta deja de valer si el NFT cambió de manos (aunque después vuelva al vendedor), si venció, si el vendedor la retira, si el vendedor le quitó al Mercado el permiso sobre todos sus NFT o si se le quitó al Mercado el permiso de ese NFT. Una oferta que dejó de valer no revive: hay que publicar de nuevo.
+- El NFT se queda en la billetera de su dueño hasta que se vende, y la plata de quien ofrece se queda en la suya. El contrato nunca tiene plata ni NFT.
+- Hay dos formas de acordar un precio. Publicar: el dueño pide un precio y quien lo paga se lleva el NFT. Ofertar: un comprador ofrece un precio por un diseño (cualquiera de las prendas creadas con la misma huella) y el dueño de una de esas prendas lo acepta.
+- Para publicar o para aceptar una oferta hay que haberle dado permiso al Mercado antes. Publicar de nuevo cambia la publicación. Publicaciones y ofertas duran como máximo 30 días.
+- Cada venta reparte el pago en el momento: 95% al vendedor, 3% a la cuenta de la marca y 2% a la tesorería. Los dos porcentajes están escritos como constantes y no hay nadie que administre el contrato: no se pueden cambiar. Si un precio no da porcentajes exactos, se redondea a favor del vendedor. Cada parte va a la cuenta que esté vigente en el momento en que se paga.
+- La cuenta de la marca solo la puede pasar a otra la propia cuenta, en dos pasos: propone y la nueva acepta. Sirve si el emisor de USDT0 bloqueara esa cuenta: se cambia sin tener que reemplazar el Mercado. No puede ser el propio Mercado, el contrato de las prendas ni el token de pago.
+- Una publicación deja de valer si el NFT cambió de manos (aunque después vuelva al vendedor), si venció, si el vendedor la retira, si el vendedor le quitó al Mercado el permiso sobre todos sus NFT o si se le quitó al Mercado el permiso de ese NFT. Una publicación que dejó de valer no revive: hay que publicar de nuevo.
+- Una oferta dice el precio, hasta cuándo vale, qué números de prenda acepta (de tal a tal) y lo máximo que puede llegar a costar la guarda de la prenda: el tope de sus reglas de guarda, no lo que debe ese día. Cada billetera tiene como mucho una oferta por diseño. Una oferta compra una sola prenda.
+- Los números de prenda no se repiten nunca. Una oferta por números de prendas que ya existen no se puede llenar con una prenda creada después, ni aunque tenga la misma huella. Y con el tope de guarda, quien oferta sabe lo máximo que le puede costar pedir la prenda. Es la respuesta a lo más importante que encontró la quinta revisión (ver abajo).
+- Para cambiar una oferta, la billetera dice el precio de la que tiene puesta. Si ya no es esa (la tomaron, la retiró o la cambió desde otro lado), el cambio no se hace. Sin esto, un cambio mandado justo cuando alguien aceptaba la oferta anterior quedaba como una oferta nueva, y esa billetera podía terminar comprando dos prendas.
+- Solo el dueño de la prenda puede aceptar una oferta, indicando el precio que vio: si quien ofertó lo cambió, la venta no se hace. Si esa prenda estaba publicada, la publicación se va con la venta.
+- Cada diseño tiene como máximo 100 ofertas a la vez. Mientras hay lugar, entra cualquiera. Con la lista llena, una oferta nueva tiene que tener la plata y el permiso en ese momento, y ocupa el lugar que elige el contrato, nunca quien llama: el de una oferta que no se puede tomar (vencida, o sin saldo o sin permiso), si hay alguna; si no, el de la más baja, y solo si la nueva es más alta. "Que no se puede tomar" mira solo el vencimiento, el saldo y el permiso: ver el límite conocido de la lista llena, más abajo.
+- El contrato deja consultar sin otro servicio: si la publicación de una prenda se puede tomar ahora (`isListingLive`, que no mira la pausa) y las ofertas de un diseño, con si cada una tiene la plata detrás (`bidsOf`). El sitio arma la pantalla de reventa con esas consultas, sin leer registros de eventos: los nodos públicos de Conflux los limitan y los podan.
+- Cuánto cuesta, medido con operaciones de verdad en la red simulada (`test/FullList.ts`): la oferta que tiene que hacerse lugar en una lista de 100 ofertas con plata usa 1,23 millones de gas, y leer las 100 ofertas de un diseño, 1,67 millones. Es poco al lado del cupo de la red (ver "Datos técnicos verificados"). El contrato compilado pesa 11.583 bytes, de un máximo de 24.576.
+- Límite conocido: una oferta sigue abierta hasta que vence o se retira, aunque en el medio la billetera se haya quedado sin saldo o sin permiso. Si esa billetera vuelve a autorizar USDT0 para otra cosa (por ejemplo, otra compra), la oferta vieja se puede volver a aceptar. El sitio avisa antes de autorizar y muestra cada oferta propia con su estado y un botón para retirarla. No se resuelve en el contrato sin custodiar la plata.
+- Límite conocido: una oferta sin la plata detrás solo conserva su lugar mientras la lista tenga lugar. Quien autoriza montos exactos se queda sin permiso después de cada compra, así que en una lista llena sus otras ofertas pueden perder el lugar. Tiene que volver a ofertar.
+- Límite conocido, de la sexta revisión: el contrato no sabe si existe una prenda que una oferta acepte, y no guarda la plata. Por eso alguien con mucha plata puede llenar la lista de un diseño con ofertas que nadie puede aceptar (por números de prenda que no existen, o con un tope de guarda más bajo que el de todas las prendas): esas ofertas cuentan como que "se pueden tomar", sacan a las reales más bajas y no dejan entrar ofertas por debajo de las suyas. Necesita 100 veces el precio, sin gastarlo, y con la misma plata bloquea todos los diseños. Con plata prestada por un instante (un préstamo que se devuelve en la misma operación) puede además sacar las ofertas más bajas de una lista llena. Nadie pierde plata: se pierden lugares en la lista, y quien quedó afuera vuelve a ofertar. El sitio no muestra las ofertas que ninguna prenda del catálogo de ese diseño puede llenar. Se decide antes de mainnet (ver "Reventa (Fase 3)").
+- Límite conocido, de la sexta revisión: decir el precio de la oferta puesta protege un cambio, no una oferta nueva. Si una billetera manda dos veces la misma primera oferta y en el medio alguien acepta la primera, la segunda vale como otra oferta y esa billetera puede terminar comprando dos prendas. Hace falta firmar dos veces en la billetera. Se corrige con un número de versión por oferta en la próxima versión del contrato (ver "Reventa (Fase 3)").
+- Límite conocido: los porcentajes se calculan sobre el precio declarado. Dos personas que se pongan de acuerdo por fuera pueden declarar el precio mínimo y pagarse el resto aparte; con una oferta lo pueden hacer sin que un tercero se meta. Pasa en cualquier mercado. Lo mínimo que paga una venta es el 5% del precio mínimo. Conviene mirar las ventas hechas justo al precio mínimo.
+- Límite conocido: entre las prendas que una oferta acepta, quien vende elige cuál entrega, y le conviene entregar la que más guarda debe. Quien oferta paga como mucho el tope de guarda que aceptó. Propuesta sin decidir: que la oferta pueda pedir además "guarda gratis hasta tal fecha" (ver "Reventa (Fase 3)").
+- Límite conocido: que una oferta figure con la plata detrás no garantiza que se pueda cobrar si el emisor de USDT0 bloqueó a quien ofertó.
 - Límite conocido: si el emisor de USDT0 bloqueara la dirección de `Venta` o de `Mercado`, ese módulo deja de poder cobrar. La salida es desplegar uno nuevo.
 - Límite conocido: la pausa no detiene el reloj. Una pausa que cubra la ventana anticipada de un drop la consume, y las ofertas de reventa siguen venciendo.
 - Límite conocido: el turno anticipado es una prenda por billetera y por drop. Si una colección se parte en varios drops, cada billetera de la foto tiene un turno en cada uno.
@@ -179,11 +201,19 @@ Pendientes que salieron al escribirlo:
 
 Cómo se probaron: tests de cada función con sus caminos de falla, un token de pago que bloquea cuentas, otro que responde "no" en vez de fallar y otro que le pasa el control al comprador, al vendedor y a la tesorería en medio de una compra, y secuencias al azar sobre los tres contratos juntos que siguen cada peso: qué tiene que tener cada billetera y qué tiene que haber recibido la tesorería. Además, en TypeScript: el recorrido completo (dos personas compran, se revenden un NFT, una reclama, se carga un drop nuevo, se cierra un drop abierto, y lo que no debe poder hacerse falla), una foto de saldos armada con la librería real de OpenZeppelin y el módulo de despliegue.
 
-Los tres contratos también se rompieron a propósito, una regla por vez, con variantes propias y de los revisores. Con el código final, después de la cuarta revisión: 396 variantes (187 de `Prenda`, 119 de `Venta` y 90 de `Mercado`). Los tests detectan 394. Las dos que quedan no cambian nada: en `Mercado` se comprueba dos veces que el NFT siga en manos del vendedor, y sacar una de las dos comprobaciones da el mismo resultado; en `Venta`, leer los datos de la prenda después de cobrar en vez de antes da el mismo resultado mientras siga la otra protección (no volver a cargar una prenda vendida), y sacar las dos a la vez sí lo detectan los tests.
+Los tres contratos también se rompieron a propósito, una regla por vez, con variantes propias y de los revisores. Con el código de la Fase 1, después de la cuarta revisión: 396 variantes (187 de `Prenda`, 119 de `Venta` y 90 de `Mercado`). Los tests detectan 394. Las dos que quedan no cambian nada: en `Mercado` se comprueba dos veces que el NFT siga en manos del vendedor, y sacar una de las dos comprobaciones da el mismo resultado; en `Venta`, leer los datos de la prenda después de cobrar en vez de antes da el mismo resultado mientras siga la otra protección (no volver a cargar una prenda vendida), y sacar las dos a la vez sí lo detectan los tests.
 
-En total hay 378 tests: 362 en Solidity y 16 en TypeScript.
+Al cierre de la Fase 1 había 378 tests: 362 en Solidity y 16 en TypeScript.
 
-La corrida larga de tests (`--test-profile deep`), con muchos más casos al azar, también pasa.
+Con el Mercado nuevo (06/12/2026) hay 559 tests: 535 en Solidity y 24 en TypeScript. Lo que se sumó:
+
+- Tests de cada regla nueva con sus caminos de falla: el reparto en tres, el traspaso de la cuenta de la marca, las ofertas (hacerlas, cambiarlas, retirarlas, aceptarlas), los números que acepta una oferta, el tope de guarda, la lista de ofertas y la lista llena, y las consultas.
+- El token de pago que le pasa el control a una de las partes en medio de un cobro, ahora también con una cuenta "a guion" que hace lo que se le indique en el momento elegido: el vendedor que intenta vender la misma prenda por los dos caminos a la vez, la cuenta de la marca y la tesorería actuando mientras cobran, quien ofertó actuando en cada uno de sus tres pagos, y quien reclama una prenda con guarda e intenta venderla ya quemada.
+- Las secuencias al azar sobre los tres contratos ahora hacen ofertas (con números y topes de guarda variados, un mismo diseño repartido en dos drops, cambios de oferta que nombran un precio equivocado), las aceptan o las ven rechazar, y comparan el motivo exacto de cada rechazo, la lista completa de ofertas y si cada publicación se puede tomar contra una contabilidad aparte. También dejan propuestas de cambio de la cuenta de la marca esperando mientras siguen las ventas.
+- En TypeScript: el recorrido completo suma una oferta que se sube y se acepta; el reemplazo del Mercado con una venta real por el Mercado nuevo y la comprobación de que el viejo ya no vende; y una lista llena armada con 100 billeteras para medir el gas.
+- Variantes rotas a propósito del Mercado nuevo: las 70 del quinto revisor (los tests detectaban 66; de las 4 restantes, 3 ahora se detectan con tests nuevos y la otra era igual al código original) y 17 propias sobre la lista llena y el cambio de oferta, todas detectadas. Las del sexto revisor están en su sección.
+
+La corrida larga de tests (`--test-profile deep`), con muchos más casos al azar, también pasa con el Mercado nuevo (06/12/2026, unos 13 minutos). Los cambios de la sexta revisión en el contrato son solo comentarios; la parte de las secuencias al azar, que sí cambió, se volvió a correr en largo sobre el código final y pasa.
 
 El despliegue de los cuatro contratos (con el token de prueba) se probó en una red simulada.
 
@@ -257,6 +287,49 @@ Observaciones:
 
 El revisor hizo 21 variantes propias del código: los tests detectaron 19, una más con el test nuevo, y la que queda es la de leer los datos antes de cobrar (ver arriba).
 
+### Quinta revisión independiente (06/12/2026)
+
+La hizo un quinto revisor aparte, que no vio cómo se escribió el código, sobre la primera versión del Mercado nuevo (regalía y ofertas de compra, commit `018df80`). No encontró fallas críticas ni altas. Encontró una media, cuatro menores y cuatro observaciones, y mostró cuatro variantes rotas a propósito que los tests no notaban. No reemplaza a la auditoría externa.
+
+Corregido:
+
+- Media: una oferta era "por una huella", y nada ata una huella a un drop, a unas reglas de guarda ni a una cantidad de prendas. Quien pudiera cargar un drop (el operador, o alguien con su llave) podía crear prendas nuevas con la misma huella, al precio mínimo y con la peor guarda, y vendérselas a todas las ofertas abiertas. En el ejemplo del revisor: 20 USDT0 de costo contra 275,50 cobrados a dos personas que habían ofertado por el diseño original. También podía pasar sin mala intención, con una reedición más barata del mismo diseño. Ahora la oferta dice qué números de prenda acepta y cuánto puede llegar a costar su guarda.
+- Menor: el tope de guarda de una oferta miraba solo lo que la prenda debía en ese instante, así que se podía entregar una prenda un segundo antes de que empezara a deber. Ahora mira el tope de las reglas de guarda de la prenda.
+- Menor (la parte que tiene arreglo): cambiar una oferta justo cuando alguien aceptaba la anterior podía terminar en dos compras. Ahora el cambio nombra la oferta que cambia. La otra parte, la oferta "dormida" que vuelve a valer cuando vuelve la autorización, no tiene arreglo sin custodiar la plata: queda como límite conocido, con el aviso del sitio.
+- Menor, de operación: `scripts/create-test-drop.ts` desplegaba un sistema entero nuevo cuando no encontraba la carpeta del despliegue, también en una red pública. Ahora nunca despliega fuera de la red simulada o local: usa la carpeta, o la dirección conocida de la testnet, o se frena. Busca la carpeta desde la raíz del proyecto, se corra desde donde se corra.
+- Observación: la cuenta de la marca podía ser el token de pago (por un error al desplegar), y ahí el 3% quedaba perdido para siempre. Ahora se rechaza.
+- Tests: las variantes que no se notaban ahora tienen test (una billetera con permiso del dueño que vende su prenda a una oferta; la cuenta propuesta para la marca que propone antes de aceptar; cuál cuenta cobra si cambia en medio de una venta). Lo que el revisor marcó como débil se reforzó: el motivo de cada rechazo se compara con el del contrato; las secuencias al azar prueban el tope de guarda en cero, un diseño repartido en dos drops y una propuesta de cuenta de la marca que queda esperando; el ataque de quien ofertó desde adentro de su propio pago ahora falla por una sola razón, que no es el dueño; y el reemplazo del Mercado se prueba con una venta de verdad.
+
+Lo que la revisión señaló y no se cambió, con su motivo:
+
+- Los porcentajes se calculan sobre el precio declarado: ningún mercado lo evita del todo. Límite conocido.
+- Los avisos de la cadena: el aviso de venta no dice el diseño, y una venta por oferta borra la publicación de esa prenda sin un aviso propio. Quien arme un índice necesita también los avisos de `Prenda`. El sitio no lee avisos. Se revisa cuando haga falta un índice.
+- `ReplaceMarket.ts` puede dejar dos Mercados autorizados si falla su último paso (por ejemplo, si el Mercado anterior ya estaba apagado). El orden no se cambia, porque al revés habría un momento sin ningún Mercado. La guía ahora pide mirar el estado de los dos al terminar. La sexta revisión mostró cómo pasaba (correrlo de nuevo con las direcciones por defecto): ahora el módulo no tiene direcciones por defecto (ver su sección).
+- Un NFT enviado a la dirección del Mercado después de liberar las transferencias queda perdido. Solo importa el día en que se liberen: queda anotado para ese día.
+- Una propuesta de cambio de la cuenta de la marca no vence. Quien la hizo la puede retirar.
+- El revisor propuso que una oferta pueda exigir además "guarda gratis hasta tal fecha", para que no le entreguen justo la prenda que más debe. Es una opción nueva para quien oferta: queda propuesta al dueño (ver "Reventa (Fase 3)").
+
+Sobre la lista de ofertas, que el revisor no había visto escrita, opinó cómo tenía que ser: que el lugar que se pierde lo elija el contrato y no quien llama, que quien entra a una lista llena tenga la plata, y que la oferta que sale se borre con un aviso que nombre a su dueño. Así se hizo, y lo miró la sexta revisión.
+
+### Sexta revisión independiente (06/12/2026)
+
+La hizo un sexto revisor aparte, que no vio cómo se escribió el código, sobre lo que cambió en el Mercado nuevo después de la quinta (commit `9ab9119`: la lista llena, el cambio de oferta que nombra la oferta puesta y las consultas para el sitio) y sobre las reglas del relevo del sitio. No encontró fallas críticas ni altas, ni una forma de sacarle plata a nadie. Encontró dos medias, tres menores y cuatro observaciones, y armó un test para cada una. Se cortó una vez por un límite de uso y siguió desde donde estaba. No reemplaza a la auditoría externa.
+
+Lo que encontró y qué se hizo:
+
+- Media: ofertas que nadie puede aceptar, con la plata detrás, ocupan una lista llena y sacan a las reales (ver el límite conocido en "Cómo quedaron `Venta` y `Mercado`"). En su prueba, 100 billeteras con 100,0001 cada una sacaron 100 ofertas reales de entre 100 y 100,000099, y con la misma plata bloquearon otros dos diseños. El contrato no puede saber qué números de prenda existen, así que no hay un arreglo chico. Queda como límite conocido y como decisión del dueño antes de mainnet. Se corrigió lo que el contrato y los documentos prometían de más ("nadie la puede llenar de ofertas vacías"). El sitio ya no mostraba las ofertas por números fuera del catálogo del diseño ni las de un tope de guarda más bajo que el del diseño; una que solo acepte piezas ya reclamadas sí se mostraría.
+- Media, de la misma raíz: el saldo se mira en un instante. Con plata prestada dentro de una sola operación, cinco cuentas de paso entraron a una lista llena, se fueron y devolvieron el préstamo: las cinco ofertas más bajas quedaron afuera aunque tenían su plata. Misma decisión que la anterior.
+- Menor: una primera oferta mandada dos veces, con la primera aceptada en el medio, compra dos prendas (ver el límite conocido). Se corrige con un número de versión por oferta en la próxima versión del contrato; si el dueño elige cambiar la lista, va en el mismo cambio.
+- Menor: `ReplaceMarket.ts`, corrido otra vez con sus direcciones por defecto, publicaba y autorizaba un tercer Mercado y después fallaba: quedaban dos autorizados. Corregido: el módulo ya no tiene direcciones por defecto y las de este cambio están en `ignition/parameters/chain-71-mercado-2.json`. Sin ese archivo se frena antes de hacer nada (test nuevo).
+- Menor, leyendo el código: `scripts/create-test-drop.ts` cargaba un drop de prueba en cualquier red que tuviera un despliegue anotado; el día que exista mainnet, también ahí. Corregido: solo en la testnet (71) o en una red simulada o local.
+- Observaciones: entre ofertas al mismo precio sale la primera de la lista, que no siempre es la más vieja, porque los lugares se reacomodan (comentario corregido). Un token de pago que fallara al consultar un saldo rompería la lectura de la página de la lista donde está esa oferta; con USDT0 no pasa. Quien ofertó puede aceptar su propia oferta con el 95% del precio, porque se paga a sí mismo; no le cuesta nada a nadie (comentario corregido). Y el relevo del sitio: mandó 90.000 pedidos agrupados torcidos a propósito contra el Multicall3 real y ninguno llegó a un contrato que no fuera del proyecto. Uno que apunta "hacia atrás" sí llevaría al Multicall3 a otro contrato, pero la librería del sitio no lo puede leer y el relevo lo rechaza: quedó fijado con un test, por si una versión nueva de la librería lo cambiara.
+
+Variantes rotas a propósito: 96, todas en el código que cambió. Corrió 85: los tests detectaron 81 y las 4 restantes no cambian nada (por ejemplo, la lista nunca pasa de 100, así que preguntar "llegó a 100" o "es 100" da lo mismo). Las otras 11 las clasificó leyendo: 10 las detectan tests que ya existen y 1 no cambia nada.
+
+Sobre los tests de secuencias al azar: no llegan a una lista llena (tienen cinco billeteras), ven siempre las ofertas sin permiso (ponen el permiso en cero después de cada operación) y leían la lista solo desde el principio. Ahora también la leen por páginas. La lista llena está cubierta por los tests con 100 billeteras, uno de ellos al azar; sumar más billeteras y ofertas con permiso a las secuencias queda pendiente.
+
+También confirmó el gas de la lista llena (1,23 y 1,67 millones), que la lista nunca repite ni pierde una oferta, que `isListingLive` y la compra nunca discrepan (400 historias contadas) y que la lista se puede rearmar solo con los avisos de la cadena.
+
 ## Tecnologías
 
 - Contratos: Solidity 0.8.38 con OpenZeppelin Contracts 5.6.1. Compilador, objetivo de EVM (`cancun`) y optimizador fijos en `hardhat.config.ts`.
@@ -280,6 +353,9 @@ Volver a verificar antes de usarlos. Fecha de la verificación entre paréntesis
 - OpenZeppelin Contracts: la versión auditada que instala npm es la 5.6.1 (26/11/2026). https://docs.openzeppelin.com/contracts/5.x
 - Librería `@openzeppelin/merkle-tree` 1.0.8, para armar la foto de saldos: las hojas llevan doble hash y van ordenadas, que es lo que espera `Venta`. Comprobado con un test que arma la foto con la librería y compra con sus pruebas (26/11/2026). https://github.com/OpenZeppelin/merkle-tree
 - Hardhat 3 es estable; versión instalada 3.23.0; pide Node.js 22.13 o posterior (26/11/2026). https://hardhat.org/docs/getting-started
+- Nodos públicos de Conflux (Confura), nivel gratuito (06/12/2026): menos de 50 pedidos por segundo y menos de 100.000 por día en total; menos de 5 por segundo de lecturas a contratos (`eth_call`), y lo mismo de consultas de registros (`eth_getLogs`), de bloques y de operaciones; un pedido que tarda más de 3 segundos se corta; `eth_getLogs` devuelve como mucho 10.000 registros y los registros viejos pueden estar podados. El nivel pago admite menos de 50 lecturas por segundo y un millón de pedidos por día. La página no dice si el límite se cuenta por dirección IP ni cuánto gas admite una lectura. https://doc.confluxnetwork.org/docs/espace/network-endpoints
+- Cupo de gas de eSpace (06/12/2026): la documentación vigente de Conflux da 30 millones de gas para todas las operaciones de eSpace de un bloque (la mitad del cupo del bloque, que subió de 30 a 60 millones con la versión 2.4). Copias anteriores de la misma documentación daban 15 millones. No se midió en la red cuánto puede pedir una operación sola: confirmarlo antes de apoyarse en el número. La operación más cara del Mercado nuevo usa 1,23 millones. https://doc.confluxnetwork.org/docs/espace/build/evm-compatibility y https://doc.confluxnetwork.org/docs/general/hardforks/v2.4
+- Las librerías del sitio, viem 2.58.8 y wagmi 3.7.11 (06/12/2026, leído en el código instalado): wagmi junta las lecturas y las manda por el contrato Multicall3 de la red, y viem le pregunta a ese mismo contrato el saldo en la moneda de la red (`getEthBalance`). En eSpace, viem lo ubica en `0xEFf0078910f638cd81996cc117bccD3eDf2B072F`, en testnet y en mainnet; en testnet el sitio publicado ya lee a través de él.
 - Proveedores de pago con tarjeta, billeteras con mail, normas de consumo y de la CNV, y plataformas de mundo virtual (02/12/2026): la lista, con sus fuentes y con lo que quedó sin verificar, está en [docs/HOJA_DE_RUTA.md](docs/HOJA_DE_RUTA.md).
 
 ## Antes de mainnet
@@ -297,8 +373,10 @@ Volver a verificar antes de usarlos. Fecha de la verificación entre paréntesis
   - Guardar las fotos y los datos de cada drop en un almacenamiento permanente, además del servidor propio. No toca los contratos: la dirección desde donde se sirven ya se puede cambiar y la huella sellada en cada drop permite comprobar que nada cambió. El servicio se elige verificando su documentación vigente.
   - Escribir y publicar qué pasa si Allka Archivo cierra: plazo para reclamar, liberar las transferencias con el interruptor que ya existe y el código abierto para que otro pueda seguir. Necesita abogado.
   - Fuera del código, la misma investigación propone una guía de comunicación (no prometer que el NFT va a valer más) y que los términos de uso los escriba un abogado.
+- Mercado nuevo: decidir qué hacer con la lista llena de ofertas y sumar el número de versión por oferta (sexta revisión, ver "Reventa (Fase 3)"); decidir si una oferta puede pedir "guarda gratis hasta tal fecha"; definir qué billetera recibe el 3% de la marca (en mainnet conviene desplegar con una cuenta y pasarle el lugar a la definitiva con proponer y aceptar, así esa billetera demuestra que puede operar antes de cobrar); mirar las ventas hechas justo al precio mínimo; confirmar en la red real cuánto gas admite una lectura (leer las 100 ofertas de un diseño cuesta 1,67 millones); y el día que se liberen las transferencias, avisar que un NFT enviado a la dirección del Mercado se pierde.
+- Reventa, para abogado y contador: los términos de la reventa entre usuarios; si operar un mercado con comisión y ofertas de compra exige algún registro (por ejemplo, como proveedor de servicios de activos virtuales ante la CNV); la oferta de recompra de allka, si se decide hacerla; y cómo se facturan el 3% de la marca y el 2% de FGM.
 - Revisión legal y contable del modelo, términos y condiciones y política de privacidad.
-- Sitio: un límite de pedidos en el proveedor de hosting y un nodo propio o pago para las lecturas (el límite actual vive en la memoria de cada servidor); una política de seguridad de contenido completa; el texto de las condiciones de guarda revisado por un abogado.
+- Sitio: un límite de pedidos en el proveedor de hosting y un nodo propio o pago para las lecturas (el límite actual vive en la memoria de cada servidor). **Hace falta antes de abrir el sitio a mucha gente, no solo antes de mainnet:** el nodo público gratuito contesta menos de 5 lecturas por segundo y menos de 100.000 pedidos por día para todos los visitantes juntos. Con lo que hoy pide cada página (ver "Reventa (Fase 3)") eso alcanza, según lo que cada uno esté haciendo, para entre 14 y 50 personas a la vez y entre 80 y 280 horas de página abierta por día. Además conviene que el relevo guarde por unos segundos las respuestas que son iguales para todos; una política de seguridad de contenido completa; el texto de las condiciones de guarda revisado por un abogado.
 - Medición de visitas: **que un abogado revise el aviso de medición y la política de privacidad** (hoy el sitio avisa y deja elegir que no se mida; en Europa y en otros países, medir con cookies pide permiso antes; y una compra medida permite saber qué billetera compró); sumar los dominios de Google a la política de seguridad de contenido completa; y decidir si el script de Google sigue cargándose en las páginas donde se firma con plata de verdad o si la medición pasa al servidor (un script de otra empresa en esas páginas es un riesgo más, y entra en lo que mira la auditoría).
 
 ## Reglas técnicas de este proyecto
@@ -321,11 +399,15 @@ npx hardhat test
 
 En una máquina con poca memoria (8 GB o menos) conviene correr los tests de Solidity de a un archivo, por ejemplo `npx hardhat test solidity contracts/Prenda.t.sol`: si una secuencia al azar falla, el informe de la falla puede ocupar mucha memoria.
 
+Si una corrida de tests se queda sin memoria, `npx hardhat clean` antes de repetirla: los archivos viejos de compilaciones anteriores le hacen usar varias veces más memoria (lo midió la quinta revisión).
+
 Para probar el despliegue en una red simulada: `npx hardhat ignition deploy ignition/modules/Testnet.ts`. Ese módulo es solo para redes de prueba: despliega un token de prueba y deja a la cuenta que despliega como administración. La única red configurada es la testnet de Conflux eSpace (`--network confluxESpaceTestnet`).
 
 Si la máquina no puede descargar el compilador de Solidity, se puede indicar uno local con la variable `ALLKA_SOLC_PATH` (binario nativo o `soljson.js` de la versión 0.8.38).
 
 Para desplegar en la testnet de Conflux eSpace, paso a paso: [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md). Después del despliegue, `npx hardhat ignition verify chain-71 --network confluxESpaceTestnet` publica el código en ConfluxScan y `npx hardhat run scripts/create-test-drop.ts --network confluxESpaceTestnet` carga un drop de prueba. Los tres pasos ya se corrieron contra la testnet real (ver abajo).
+
+Para cambiar el Mercado de un despliegue que ya existe: `ignition/modules/ReplaceMarket.ts` (publica el nuevo, lo autoriza y apaga el anterior). Los pasos para la testnet están en [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md), "Cambiar el Mercado por el nuevo". En una red local, `npx hardhat run scripts/local-multicall.ts --network localhost` pone un contrato de prueba igual al Multicall3 de las redes públicas, para que el sitio lea de la red local por el mismo camino que de la testnet.
 
 El sitio está en `web/`, con sus propias dependencias: `cd web && npm install && npm run dev`. Cómo probarlo contra una red local y qué variables usa: [web/README.md](web/README.md). Si cambian los contratos, `node scripts/export-abis.mjs` (desde la raíz, después de compilar) copia sus interfaces al sitio.
 
@@ -436,6 +518,61 @@ Falla encontrada y corregida el 06/12/2026 (todavía sin publicar en el sitio p�
 
 Pendiente del sitio: fotos, videos, descripciones y tabla de talles reales (los carga allka); el catálogo hoy está en el código y en la Fase 4 pasa al panel de administración; ingreso con mail y pago con tarjeta (propuesta del dueño, a aprobar); acceso anticipado con la foto de holders de $FGM; ícono de la pestaña con el logo de allka.
 
+## Reventa (Fase 3)
+
+Adelantada a pedido del dueño el 05/12/2026, en la rama `fase-3/reventa`. La Fase 2 sigue sin aprobar: esto no la reemplaza ni se publica en el sitio público hasta que el dueño lo diga.
+
+Qué hay en el sitio:
+
+- REVENTA en el menú. La portada (`/reventa`) lista los diseños con el menor precio pedido y la mejor oferta de cada uno. La página de cada diseño (por ejemplo `/reventa/2a`) muestra los dos precios lado a lado y cuatro acciones: COMPRAR YA (la publicación más barata), VENDER YA (aceptar la mejor oferta que sirva para una pieza propia), HACER UNA OFERTA y PUBLICAR LA MÍA. Abajo, todas las publicaciones y ofertas, y lo propio (tus piezas, tu oferta) con sus botones para cambiar o retirar.
+- Desde Mi archivo, REVENDER lleva a la página del diseño de esa pieza. Desde una prenda agotada, un enlace invita a mirar si alguien la revende.
+- Se muestra por diseño y no por pieza, porque el talle se elige al pedir la prenda.
+- Cómo cuida a quien la usa: precios en dólares enteros; solo precios que se pueden tomar ahora (publicaciones vigentes, ofertas con la plata detrás), sin "último precio"; ninguna dirección de billetera a la vista; el reparto 95 / 3 / 2 escrito antes de firmar; autorización por el monto exacto y permiso al Mercado sobre esa sola pieza; antes de cada firma le pregunta a la red si la operación saldría bien; el formulario de oferta dice qué piezas acepta y cuánto puede costar la guarda como máximo; antes de autorizar plata avisa si hay ofertas abiertas que esa autorización volvería a activar; y si la red no contesta, conserva lo que mostraba y lo avisa.
+- Hoy, en la testnet, se ve como VISTA PREVIA con datos de ejemplo, porque el Mercado de la testnet todavía es el anterior. Se puede recorrer todo y se frena antes del paso que se firma.
+- Estas páginas no mandan eventos propios a Google Analytics.
+
+Cómo lee: todo se le pregunta al contrato `Mercado`, sin registros de eventos ni servidor propio. Como el nodo público contesta pocas preguntas (ver "Datos técnicos verificados"), cada página junta las suyas: medido en una red local con un contrato igual al Multicall3 de la testnet, la página de un diseño manda 6 pedidos por minuto, la portada de la reventa 9, y la página de un diseño con la billetera conectada y el formulario de oferta abierto, 21. La portada del sitio (Fase 2) manda 12.
+
+Qué se probó, en el equipo técnico, con una red local y el sitio armado para esa red:
+
+- `web/tests/resale_walkthrough.py`: dos personas revenden entre ellas desde dos pantallas de celular, cada una con su billetera simulada, y después de cada paso se compara la plata de cada billetera con el reparto. 59 comprobaciones, todas bien, leyendo por multicall (el camino de la testnet) y también sin él. Recorre: comprar dos piezas del drop; ver el diseño sin nada publicado; un precio en cero o con centavos no ofrece firmar; publicar a 12 (11,40 / 0,36 / 0,24); la otra persona oferta 8 sin que se mueva plata; vender la pieza no publicada aceptando esa oferta (7,60 al vendedor); comprar la publicada a 12, después de cancelar un primer intento desde la billetera (la página dice que no se hizo y no se mueve plata); publicar y retirar; ofertar 5, subirla a 6 y verla en la portada; una compra se lleva la autorización de la oferta y la página lo dice; el aviso antes de volver a autorizar; autorizar de nuevo con un toque; retirar la oferta; pausar y reanudar las ventas; y la red sin contestar. Ninguna dirección de billetera queda escrita en las páginas y ningún pedido al relevo falló.
+- El recorrido de compra de la Fase 2 (`ui_walkthrough.py`) sigue pasando en sus dos formas: 25 y 46 comprobaciones.
+- Con la medición prendida y la billetera conectada, las páginas de reventa no le entregan a Google ningún evento propio ni nada que nombre la billetera.
+- Pruebas automáticas del sitio: 36, en verde (entre ellas, qué preguntas deja pasar el relevo y el tamaño de los pedidos agrupados).
+- La vista previa armada para la testnet se construye bien y se revisó en capturas de pantalla de 390 px de ancho.
+- Los pasos del dueño, ensayados en una red local que se comporta como la testnet (ver [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md)).
+
+Qué no se probó:
+
+- Nada contra la testnet real: el Mercado nuevo no está desplegado. El despliegue, la publicación del código en el explorador y la pantalla leyendo la testnet se prueban cuando el dueño corra los pasos.
+- Con una billetera de verdad ni en un celular de verdad.
+- Con el USDT0 real.
+- Una lista llena (100 ofertas) desde el sitio. Está probada en el contrato; en el sitio solo se probó la cuenta de cuánto hay que superar.
+- Cuánto gas admite una lectura en el nodo público. Solo importa con listas de ofertas muy largas.
+- Los recorridos en navegador no corren en las pruebas automáticas de cada cambio.
+
+Falla que apareció en estas pruebas y era de la Fase 2: el saldo en CFX de una billetera conectada (ver "Sitio (Fase 2)"). Y una del propio recorrido: los dos celulares de la prueba compartían dirección IP y, sin multicall, juntos pasaban el límite de pedidos por minuto del relevo; la página se quedaba sin leer sin decir nada. Ahora cada celular de la prueba tiene su dirección, y la página avisa cuando no puede leer.
+
+Pasos del dueño, desde su computadora con Windows (el detalle, comando por comando, está en [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md), "Cambiar el Mercado por el nuevo"):
+
+1. Traer el código de la rama `fase-3/reventa`.
+2. Desplegar el Mercado nuevo con `ReplaceMarket.ts`: lo publica, lo autoriza y apaga el anterior.
+3. Publicar el código en ConfluxScan.
+4. Cargar el segundo drop de prueba (dos diseños de tres prendas).
+5. Pasarle al equipo técnico la dirección del Mercado nuevo.
+
+Después, el equipo técnico: pone esa dirección en `web/src/config/network.ts` con `resale: true`, suma el segundo drop al catálogo de la testnet, borra los datos de ejemplo (`web/src/catalog/resalePreview.ts`), comprueba leyendo el contrato que el Mercado nuevo quedó autorizado y el anterior apagado, y arma una vista previa para que el dueño pruebe la reventa desde el celular con dos billeteras.
+
+Decisiones pendientes del dueño sobre la reventa:
+
+- Si una oferta puede pedir "solo piezas con guarda gratis hasta tal fecha". Hoy quien oferta acepta cualquier pieza del diseño y paga, como mucho, el tope de guarda; quien vende elige cuál entrega. Se recomienda sumarlo como una casilla opcional antes de mainnet. Toca el contrato: si se aprueba, va en una versión nueva del Mercado.
+- Qué hacer con la lista llena de ofertas (sexta revisión): A) dejarla así y vigilar; si alguna vez alguien la bloquea, se reemplaza el Mercado, como ahora. B) Que la plata de cada oferta quede guardada en el contrato: cierra el problema y las ofertas "dormidas", pero el contrato pasa a tener plata de los clientes (más riesgo, más auditoría y una pregunta para el abogado). C) Sacar la lista del contrato y armarla en un servicio propio que lea la cadena: contrato más simple, pero un servicio más que pagar y mantener. Se recomienda A, porque nadie pierde plata y bloquear cuesta 100 veces el precio; que la auditoría externa lo mire. Con cualquiera, la versión del Mercado para mainnet suma el número de versión por oferta.
+- Qué medir de la reventa en Google Analytics (hoy, nada propio).
+- Si allka deja una oferta de recompra en cada diseño (necesita números y abogado).
+- Qué billetera recibe el 3% de la marca.
+
+Necesita abogado o contador: ver "Antes de mainnet" (términos de la reventa entre usuarios, si hace falta algún registro, la oferta de recompra y cómo se facturan los porcentajes).
+
 ## Allka Archivo Genesis (Conflux Arena)
 
 FGM Labs va a lanzar con Conflux Arena, del 15 al 25/12/2026, la colección Allka Archivo Genesis: un ERC-721 del contrato "NFT v2" de Arena, sin prenda física. El dueño quiere que se pueda revender en Allka Archivo cuando se lance. Brief: JLAG_Brief_NFT_Genesis_Allka_Archivo (documento del dueño).
@@ -462,6 +599,8 @@ Código publicado en ConfluxScan con `npx hardhat ignition verify chain-71 --net
 
 Drop de prueba 1 cargado con `scripts/create-test-drop.ts`: prendas 101, 102 y 103 a 5 USDT0 de prueba cada una, abre el 28/11/2026 a las 16:17:25 de Buenos Aires (19:17:25 UTC). Transacción `0x62dd74f25512ff92af4f831ad23cf7ca0553f250b8b4fd0c2d01d12cfbef046f`. El script mostraba la hora en el formato regional de la computadora (salió "04:17:25" sin "p. m."); ahora la muestra en hora de Buenos Aires y en UTC.
 
+Mercado nuevo (reventa con regalía y ofertas de compra): todavía no está en la testnet. Lo despliega el dueño con los pasos de [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md), "Cambiar el Mercado por el nuevo". Cuando lo haga, acá se anota la dirección nueva y que la de arriba quedó apagada.
+
 ## Próximos pasos
 
 El orden completo está en [docs/HOJA_DE_RUTA.md](docs/HOJA_DE_RUTA.md). Lo inmediato:
@@ -470,6 +609,7 @@ El orden completo está en [docs/HOJA_DE_RUTA.md](docs/HOJA_DE_RUTA.md). Lo inme
 2. Si el aviso sigue: el dueño manda el pedido de revisión por el chat de soporte de MetaMask.
    Antes de que el dueño apruebe la Fase 2: el equipo técnico publica en el sitio público, con el ok del dueño, los dos arreglos del 06/12/2026 (el saldo en CFX y la compra cancelada desde la billetera), y el dueño decide si Analytics sigue midiendo las compras.
 3. Con la Fase 2 aprobada: el dueño une el pull request #2 a `main` (botones **Ready for review**, **Merge pull request** y **Confirm merge**).
-4. Después, la etapa siguiente de la hoja de ruta: el ingreso con mail. Antes de programar: cuenta del dueño en el proveedor y propuesta escrita de cómo se paga el gas.
-5. En paralelo, a cargo del dueño: consulta a Conflux y a Alchemy Pay por el pago con tarjeta, preguntas al abogado y al contador, elegir el primer muñeco y juntar el catálogo del primer drop real.
-6. Antes de programar el pago con tarjeta: propuesta escrita del módulo de venta que compra a nombre del cliente, para que el dueño la apruebe.
+4. Reventa: el dueño mira la vista previa de la rama `fase-3/reventa`, despliega el Mercado nuevo en la testnet y pasa la dirección (ver "Reventa (Fase 3)"). El equipo técnico conecta la pantalla y el dueño prueba la reventa desde el celular con dos billeteras. Con eso decide si aprueba la Fase 3.
+5. Después, la etapa siguiente de la hoja de ruta: el ingreso con mail. Antes de programar: cuenta del dueño en el proveedor y propuesta escrita de cómo se paga el gas.
+6. En paralelo, a cargo del dueño: consulta a Conflux y a Alchemy Pay por el pago con tarjeta, preguntas al abogado y al contador (ahora también las de la reventa), elegir el primer muñeco y juntar el catálogo del primer drop real.
+7. Antes de programar el pago con tarjeta: propuesta escrita del módulo de venta que compra a nombre del cliente, para que el dueño la apruebe.

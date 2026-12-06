@@ -34,7 +34,7 @@ Cada etapa termina con algo que el dueño prueba desde el celular, la lista de l
 |---|---|---|---|
 | 1. Cerrar lo pendiente | Sitio en `archivo.allka.com.ar` y PR #1 en `main` (hechos el 02/12/2026). Falta: compra probada por el dueño, y pedido de revisión a MetaMask si el aviso sigue en la dirección nueva | Prueba y aprobación del dueño | Cierre de la Fase 2 |
 | 2. Ingreso con mail | El cliente entra con mail y código; el sitio le crea una billetera, sin ventanas de firma y sin que compre CFX. La billetera propia sigue funcionando | Cuenta del dueño en el proveedor de billeteras con mail | Nueva (estaba después de la versión 1) |
-| 3. Reventa | Publicar, cancelar y comprar una reventa desde el sitio | — | Fase 3 |
+| 3. Reventa | Publicar, ofertar, comprar y vender desde el sitio, por diseño, con 3% para la marca y 2% para FGM. Adelantada el 05/12/2026 a pedido del dueño: el Mercado nuevo y la pantalla están hechos (ver ESTADO.md, "Reventa (Fase 3)"); falta desplegar el Mercado en la testnet y que el dueño la pruebe | Despliegue del Mercado nuevo por el dueño | Fase 3 |
 | 4. Reclamo y panel | El cliente pide la prenda con talle y dirección; el dueño carga un drop sin tocar código. Versión 1 completa en testnet | Base de datos | Fase 4 |
 | 5. Pago con tarjeta | El cliente paga en pesos; FGM recibe USDT0 | Proveedor de pagos, abogado, contador | Estaba después de la versión 1; se adelanta para que entre en la auditoría |
 | 6. Seguridad, auditoría y mainnet | Revisión interna, auditoría externa, textos legales, primer drop con plata real | Auditor, abogado, contador | Fases 5 y 6 |

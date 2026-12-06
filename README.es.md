@@ -20,14 +20,14 @@ Cada prenda única de allka es un NFT. El NFT es el derecho a reclamar la pieza 
 |---|---|
 | `Prenda` | El contrato del NFT. Un NFT por cada prenda física. Guarda las reglas de guarda de cada drop y hace el reclamo. |
 | `Venta` | Los drops: precio en USDT0, fecha de apertura y entrada anticipada para holders de $FGM. |
-| `Mercado` | La reventa entre usuarios, con una comisión fija del 2%. |
+| `Mercado` | La reventa entre usuarios: un dueño publica un precio, o un comprador deja una oferta por un diseño. De cada venta, 95% para quien vende, 3% para la marca y 2% para FGM. |
 | Sitio web | Next.js y TypeScript, en inglés y español, primero celular (fase posterior). |
 
 Las reglas que hacen cumplir los contratos:
 
 - Todo se paga en USDT0. Ningún contrato retiene fondos: el pago va directo del comprador a quien cobra.
 - Un NFT solo cambia de dueño a través del Mercado, y siempre con permiso de su dueño.
-- La comisión de reventa es fija, del 2%, y no se puede subir.
+- La comisión de reventa es fija y no se puede subir: 3% para la marca (allka) y 2% para FGM. El Mercado que está hoy en la testnet es el anterior, con solo el 2%, hasta que se despliegue el nuevo.
 - La guarda es gratis durante un período; después corre una cuota mensual hasta un máximo, que se paga al reclamar. El derecho a la prenda no vence.
 - Los holders de $FGM entran antes a los drops, según una foto de saldos tomada antes de cada drop.
 - Toda prenda está terminada, etiquetada con el número de su NFT y guardada antes de que su drop salga a la venta.
