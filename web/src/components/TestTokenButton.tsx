@@ -50,6 +50,7 @@ export function TestTokenButton({ onDone, disabled = false }: { onDone?: () => v
             });
             const own = await waitForOwn(config, hash);
             if (own) track("test_tokens_claimed", {});
+            else setError("errorReplaced");
             onDone?.();
           } catch (e) {
             setError(messageFor(e));

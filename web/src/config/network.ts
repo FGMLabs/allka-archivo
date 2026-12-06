@@ -31,12 +31,19 @@ export interface Network {
   };
 }
 
+// A local node has no multicall contract unless one is put there (scripts/local-multicall.ts). With it, and with its
+// address in this variable, the site reads from the local node in batches, as it does from the public networks.
+const localMulticall = process.env.NEXT_PUBLIC_LOCAL_MULTICALL;
+
 const localChain = defineChain({
   id: 31337,
   name: "Hardhat local",
   nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 },
   rpcUrls: { default: { http: ["http://127.0.0.1:8545"] } },
   testnet: true,
+  ...(localMulticall
+    ? { contracts: { multicall3: { address: required(localMulticall, "NEXT_PUBLIC_LOCAL_MULTICALL") } } }
+    : {}),
 });
 
 const networks: Record<NetworkName, () => Network> = {

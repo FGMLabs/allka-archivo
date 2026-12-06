@@ -141,9 +141,18 @@ export function BuyPanel({
     try {
       const own = await waitForOwn(config, hash);
       savePending(tokenId, null);
+      if (!own) {
+        // The wallet cancelled the purchase, or put another operation in its place, while it was pending: the
+        // network confirmed that other one and nothing was bought.
+        setTxHash(null);
+        setError("errorReplaced");
+        setStep("idle");
+        track("checkout_error", { step: "wait", reason: "errorReplaced" });
+        return;
+      }
       setStep("done");
-      // Counted once, and only when the network confirmed this purchase and not one the wallet put in its place.
-      if (own && !counted.has(hash)) {
+      // Counted once.
+      if (!counted.has(hash)) {
         counted.add(hash);
         track("purchase", { ...sale(), transaction_id: purchaseId() });
       }
@@ -206,7 +215,14 @@ export function BuyPanel({
       });
       setTxHash(hash);
       const own = await waitForOwn(config, hash);
-      if (own) track("add_payment_info", sale());
+      if (own) {
+        track("add_payment_info", sale());
+      } else {
+        // The approval was cancelled or replaced from the wallet: say so instead of silently asking again.
+        setTxHash(null);
+        setError("errorReplaced");
+        track("checkout_error", { step: "approve", reason: "errorReplaced" });
+      }
       await reads.refetch();
     } catch (e) {
       const message = messageFor(e);

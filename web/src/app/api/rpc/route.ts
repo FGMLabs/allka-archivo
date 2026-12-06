@@ -1,6 +1,5 @@
-import { decodeFunctionData, multicall3Abi, type Hex } from "viem";
-
 import { network } from "@/config/network";
+import { allowedCall, type CallRules } from "@/lib/rpcRules";
 
 /**
  * Forwards the site's own read requests to the blockchain's JSON-RPC endpoint, so that reading does not depend on
@@ -9,7 +8,8 @@ import { network } from "@/config/network";
  * - only the methods the site uses to read are let through; transactions are signed and sent by the user's own
  *   wallet, never through here;
  * - `eth_call` only reaches the project's contracts, directly or through the multicall contract the site reads them
- *   with, and without state overrides (which would let a caller run code of their own at our addresses);
+ *   with (see src/lib/rpcRules.ts), and without state overrides (which would let a caller run code of their own at
+ *   our addresses);
  * - each request is rebuilt from its parts before it is forwarded, so nothing else in the body reaches the node;
  * - bodies, batches and the time to answer are capped, and each visitor gets a number of requests per minute.
  *
@@ -26,26 +26,15 @@ const ALLOWED = new Set([
   "eth_getTransactionReceipt",
 ]);
 
-const PROJECT_CONTRACTS = new Set(
-  [network.contracts.prenda, network.contracts.venta, network.contracts.mercado, network.contracts.paymentToken].map(
-    (address) => address.toLowerCase(),
+// What a read may touch: the project's contracts, directly or through the network's multicall contract.
+const RULES: CallRules = {
+  projectContracts: new Set(
+    [network.contracts.prenda, network.contracts.venta, network.contracts.mercado, network.contracts.paymentToken].map(
+      (address) => address.toLowerCase(),
+    ),
   ),
-);
-const MULTICALL = network.chain.contracts?.multicall3?.address?.toLowerCase();
-
-/** Whether a read only touches the project's contracts: directly, or as a batch of reads through multicall3. */
-function allowedCall(to: string, data: unknown): boolean {
-  if (PROJECT_CONTRACTS.has(to)) return true;
-  if (to !== MULTICALL || typeof data !== "string") return false;
-  try {
-    const call = decodeFunctionData({ abi: multicall3Abi, data: data as Hex });
-    if (call.functionName !== "aggregate3") return false;
-    const [inner] = call.args as readonly [readonly { target: string }[]];
-    return inner.length > 0 && inner.every(({ target }) => PROJECT_CONTRACTS.has(target.toLowerCase()));
-  } catch {
-    return false;
-  }
-}
+  multicall: network.chain.contracts?.multicall3?.address?.toLowerCase(),
+};
 
 const MAX_BATCH = 50;
 const MAX_BODY = 64 * 1024;
@@ -93,7 +82,7 @@ function check(raw: unknown): { request: RpcRequest } | { error: ReturnType<type
     const input = isPlainObject(call) ? call.input : undefined;
     // `data` and `input` are two names for the same thing: if both come, they must say the same.
     const bothDiffer = data !== undefined && input !== undefined && data !== input;
-    if (params.length > 2 || !to || bothDiffer || !allowedCall(to, data ?? input)) {
+    if (params.length > 2 || !to || bothDiffer || !allowedCall(to, data ?? input, RULES)) {
       return { error: rpcError(id, -32602, "Call not allowed"), status: 403 };
     }
   }

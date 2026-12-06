@@ -1,6 +1,7 @@
 """
 Clicks through the site like a buyer on a phone-sized screen, with a stand-in wallet wired to a local Hardhat node:
-connect, get test money, approve, buy, open Mi archivo, wear the piece, set a nick, reload.
+connect, get test money, approve, cancel a purchase from the wallet, buy, open Mi archivo, wear the piece, set a nick,
+reload.
 
 Needs: the local chain and test drop from web/README.md (with the drop already open: move the chain's time 15 minutes
 ahead), the site built for it (with NEXT_PUBLIC_LOCAL_EXPLORER=https://explorer.invalid, to see how it links to the
@@ -71,6 +72,23 @@ WALLET = """
       if (method === "wallet_switchEthereumChain" || method === "wallet_addEthereumChain") return null;
       if (method === "wallet_requestPermissions" || method === "wallet_getPermissions") return [{ parentCapability: "eth_accounts" }];
       if (method === "wallet_revokePermissions") return null;
+      if (method === "eth_sendTransaction" && window.__cancelNextSend) {
+        // What a wallet does when its owner cancels an operation that is still pending: another operation with the
+        // same number and a higher fee, a transfer of nothing to oneself, goes out and takes its place. The site
+        // was already given the hash of the first one. The node stops including operations on its own meanwhile.
+        window.__cancelNextSend = false;
+        await forward("evm_setAutomine", [false]);
+        const nonce = await forward("eth_getTransactionCount", [account, "pending"]);
+        const hash = await forward("eth_sendTransaction",
+          [{ from: account, to: params[0].to, data: params[0].data, nonce, gas: "0x7a120", gasPrice: "0x77359400" }]);
+        setTimeout(async () => {
+          await forward("eth_sendTransaction",
+            [{ from: account, to: account, value: "0x0", nonce, gas: "0x5208", gasPrice: "0xee6b2800" }]);
+          await forward("evm_mine", []);
+          await forward("evm_setAutomine", [true]);
+        }, 6000);
+        return hash;
+      }
       return forward(method, params);
     },
     on(event, fn) { (listeners[event] = listeners[event] || []).push(fn); },
@@ -165,6 +183,16 @@ with sync_playwright() as p:
     page.get_by_role("button", name="CONECTAR BILLETERA").click()
     page.get_by_role("button", name="CONSEGUIR 50 USDT0 DE PRUEBA").click()
     page.get_by_role("button", name="AUTORIZAR 5 USDT0").click(timeout=30000)
+    # The buyer taps COMPRAR and then cancels the purchase from the wallet while it is still pending. The network
+    # confirms the cancellation, not the purchase: the site must not say that the piece was bought.
+    page.get_by_role("button", name="COMPRAR · US$ 5").wait_for(timeout=30000)
+    page.evaluate("() => { window.__cancelNextSend = true; }")
+    page.get_by_role("button", name="COMPRAR · US$ 5").click()
+    page.get_by_text("Tu billetera canceló o cambió la operación: no se hizo.").wait_for(timeout=60000)
+    check("a purchase cancelled from the wallet is not shown as done",
+          page.get_by_text("¡Listo! La pieza ya está en tu archivo.").count() == 0)
+    check("after the cancellation the piece can still be bought",
+          page.get_by_role("button", name="COMPRAR · US$ 5").count() == 1)
     page.get_by_role("button", name="COMPRAR · US$ 5").click(timeout=30000)
     page.get_by_text("¡Listo! La pieza ya está en tu archivo.").wait_for(timeout=30000)
     check("buy through the screen: connect, test money, approve, buy", True)
@@ -284,8 +312,12 @@ with sync_playwright() as p:
         def sent(name):
             return [entry[2] for entry in entries if entry[:2] == ["event", name]]
         once = {name: len(sent(name)) for name in ("view_item", "begin_checkout", "add_payment_info", "buy_click", "test_tokens_claimed", "nick_saved")}
-        check("each step of the purchase is counted once: %s" % once, all(count == 1 for name, count in once.items() if name != "nick_saved")
-              and once["nick_saved"] == 2)
+        # COMPRAR was tapped twice: the first purchase was cancelled from the wallet.
+        check("each step of the purchase is counted once: %s" % once,
+              all(count == 1 for name, count in once.items() if name not in ("nick_saved", "buy_click"))
+              and once["nick_saved"] == 2 and once["buy_click"] == 2)
+        check("the cancelled purchase is counted as an error of the wait, not as a purchase: %s" % sent("checkout_error"),
+              sent("checkout_error") == [{"step": "wait", "reason": "errorReplaced"}])
         tried = sent("try_on")
         check("putting a piece on counts once and a color change does not: %s" % tried,
               tried == [{"piece": "camo-remera", "slot": "top", "origin": "fitting"},
