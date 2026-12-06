@@ -421,7 +421,7 @@ Comprobado en el sitio público con el script real de Google, en el Chrome del d
 
 Pendiente de la medición:
 
-- **Falla que ya existía y encontró esta revisión, sin corregir todavía:** si el comprador cancela o reemplaza la compra desde su billetera mientras está pendiente, el sitio muestra "¡Listo! La pieza ya está en tu archivo" aunque no compró nada (después la pieza no aparece en su archivo; no se mueve plata). Hay que corregirlo con su prueba antes de aprobar la Fase 2.
+- **Falla que ya existía y encontró esta revisión, corregida el 06/12/2026 (todavía sin publicar en el sitio público):** si el comprador cancelaba o reemplazaba la compra desde su billetera mientras estaba pendiente, el sitio mostraba "¡Listo! La pieza ya está en tu archivo" aunque no había comprado nada (después la pieza no aparecía en su archivo; no se movía plata). Ahora dice "Tu billetera canceló o cambió la operación: no se hizo" y deja comprar de nuevo; lo mismo al autorizar y al pedir USDT0 de prueba. El recorrido de compra ahora cancela una compra desde la billetera simulada, como hace una billetera de verdad (otra operación con el mismo número ocupa su lugar): sin el arreglo falla en ese paso y con el arreglo pasa.
 - El recorrido en navegador no corre en las pruebas automáticas de cada cambio.
 - La dirección `allka-archivo.vercel.app` también mide (es el mismo sitio público).
 - No se pudo probar con una billetera de verdad en el sitio público: lo que pasa después de conectar (compra, armario) lo mide el recorrido local, no una visita real. Tampoco se probó en un celular de verdad ni con Global Privacy Control en el sitio público (sí en las pruebas).
@@ -431,7 +431,7 @@ Falla encontrada y corregida el 06/12/2026 (todavía sin publicar en el sitio p�
 
 - Por qué no se vio antes: las pruebas corrían contra una red local, que no tiene ese contrato, y ahí la pregunta viaja por otro camino. En el Chrome del dueño se revisó sin conectar billetera.
 - Arreglo: el relevo deja pasar esa única pregunta al contrato Multicall3 (el saldo de una cuenta, lo mismo que ya dejaba preguntar por el otro camino) y sigue rechazando cualquier otra cosa que se le pida a ese contrato, incluido un lote dentro de otro lote. Las reglas pasaron a un archivo propio, `web/src/lib/rpcRules.ts`, con 9 pruebas automáticas.
-- Para que no vuelva a pasar: la red local ahora puede tener un contrato de prueba igual a Multicall3 (`scripts/local-multicall.ts`), y el recorrido de compra se corre así. Con el arreglo pasa entero en sus dos formas (23 y 43 comprobaciones); sin el arreglo, falla por los errores en la página.
+- Para que no vuelva a pasar: la red local ahora puede tener un contrato de prueba igual a Multicall3 (`scripts/local-multicall.ts`), y el recorrido de compra se corre así. Con el arreglo pasa entero en sus dos formas (25 y 46 comprobaciones, contando las de la compra cancelada); sin el arreglo, falla por los errores en la página.
 - Falta: publicarlo en https://archivo.allka.com.ar. Lo hace el equipo técnico cuando el dueño dé el ok, junto con el arreglo de la compra cancelada (ver "Pendiente de la medición").
 
 Pendiente del sitio: fotos, videos, descripciones y tabla de talles reales (los carga allka); el catálogo hoy está en el código y en la Fase 4 pasa al panel de administración; ingreso con mail y pago con tarjeta (propuesta del dueño, a aprobar); acceso anticipado con la foto de holders de $FGM; ícono de la pestaña con el logo de allka.
@@ -468,7 +468,7 @@ El orden completo está en [docs/HOJA_DE_RUTA.md](docs/HOJA_DE_RUTA.md). Lo inme
 
 1. El dueño prueba https://archivo.allka.com.ar desde el celular con MetaMask (pestaña Explorar de la barra de abajo) o Fluent: comprar una prenda de prueba (la 102 o la 103; la 101 figura vendida) y verla en Mi archivo; una segunda persona compra otra. Con eso decide si aprueba la Fase 2 y dice si el aviso de MetaMask sigue saliendo en la dirección nueva.
 2. Si el aviso sigue: el dueño manda el pedido de revisión por el chat de soporte de MetaMask.
-   Antes de que el dueño apruebe la Fase 2, el equipo técnico corrige la falla de la compra cancelada desde la billetera (ver "Pendiente de la medición") y el dueño decide si Analytics sigue midiendo las compras.
+   Antes de que el dueño apruebe la Fase 2: el equipo técnico publica en el sitio público, con el ok del dueño, los dos arreglos del 06/12/2026 (el saldo en CFX y la compra cancelada desde la billetera), y el dueño decide si Analytics sigue midiendo las compras.
 3. Con la Fase 2 aprobada: el dueño une el pull request #2 a `main` (botones **Ready for review**, **Merge pull request** y **Confirm merge**).
 4. Después, la etapa siguiente de la hoja de ruta: el ingreso con mail. Antes de programar: cuenta del dueño en el proveedor y propuesta escrita de cómo se paga el gas.
 5. En paralelo, a cargo del dueño: consulta a Conflux y a Alchemy Pay por el pago con tarjeta, preguntas al abogado y al contador, elegir el primer muñeco y juntar el catálogo del primer drop real.
