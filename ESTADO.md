@@ -1,6 +1,6 @@
 # ESTADO — Allka Archivo
 
-Última actualización: 03/12/2026
+Última actualización: 06/12/2026
 
 Bitácora del proyecto: decisiones, avance y pendientes. Se lee al empezar cada sesión de trabajo, junto con [CLAUDE.md](CLAUDE.md) y [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md).
 
@@ -426,6 +426,13 @@ Pendiente de la medición:
 - La dirección `allka-archivo.vercel.app` también mide (es el mismo sitio público).
 - No se pudo probar con una billetera de verdad en el sitio público: lo que pasa después de conectar (compra, armario) lo mide el recorrido local, no una visita real. Tampoco se probó en un celular de verdad ni con Global Privacy Control en el sitio público (sí en las pruebas).
 - Para ver el detalle de cada evento en los informes (qué pieza, qué talle, qué paso falló) falta registrar esos campos como "dimensiones personalizadas" en la propiedad. Propuesto al dueño, sin hacer.
+
+Falla encontrada y corregida el 06/12/2026 (todavía sin publicar en el sitio público): con una billetera conectada, el sitio no podía leer el saldo en CFX. En la testnet, las librerías del sitio le hacen esa pregunta al contrato Multicall3 de la red, y el relevo de lecturas (`/api/rpc`) la rechazaba porque solo dejaba pasar preguntas a nuestros contratos. La compra funcionaba igual, pero Mi archivo no mostraba el saldo en CFX, a quien no tenía CFX no le aparecía el aviso con el enlace al faucet, y la consola del navegador mostraba un error cada 15 segundos.
+
+- Por qué no se vio antes: las pruebas corrían contra una red local, que no tiene ese contrato, y ahí la pregunta viaja por otro camino. En el Chrome del dueño se revisó sin conectar billetera.
+- Arreglo: el relevo deja pasar esa única pregunta al contrato Multicall3 (el saldo de una cuenta, lo mismo que ya dejaba preguntar por el otro camino) y sigue rechazando cualquier otra cosa que se le pida a ese contrato, incluido un lote dentro de otro lote. Las reglas pasaron a un archivo propio, `web/src/lib/rpcRules.ts`, con 9 pruebas automáticas.
+- Para que no vuelva a pasar: la red local ahora puede tener un contrato de prueba igual a Multicall3 (`scripts/local-multicall.ts`), y el recorrido de compra se corre así. Con el arreglo pasa entero en sus dos formas (23 y 43 comprobaciones); sin el arreglo, falla por los errores en la página.
+- Falta: publicarlo en https://archivo.allka.com.ar. Lo hace el equipo técnico cuando el dueño dé el ok, junto con el arreglo de la compra cancelada (ver "Pendiente de la medición").
 
 Pendiente del sitio: fotos, videos, descripciones y tabla de talles reales (los carga allka); el catálogo hoy está en el código y en la Fase 4 pasa al panel de administración; ingreso con mail y pago con tarjeta (propuesta del dueño, a aprobar); acceso anticipado con la foto de holders de $FGM; ícono de la pestaña con el logo de allka.
 

@@ -12,7 +12,7 @@ npm install
 npm run dev        # http://localhost:3000, contra la testnet
 ```
 
-`npx next typegen && npx tsc --noEmit` revisa los tipos, `npm test` corre las pruebas de la medición de visitas y `npm run build` arma la versión final.
+`npx next typegen && npx tsc --noEmit` revisa los tipos, `npm test` corre las pruebas de la medición de visitas y de las reglas del relevo de lecturas, y `npm run build` arma la versión final.
 
 ## Variables
 
@@ -23,6 +23,7 @@ npm run dev        # http://localhost:3000, contra la testnet
 | `NEXT_PUBLIC_LOCAL_PRENDA`, `NEXT_PUBLIC_LOCAL_VENTA`, `NEXT_PUBLIC_LOCAL_MERCADO`, `NEXT_PUBLIC_LOCAL_TOKEN` | Direcciones en la red local | — |
 | `ALLKA_ANALYTICS` | `on` prende la medición de visitas fuera del sitio público, para probarla (ver "Medición de visitas") | apagada |
 | `NEXT_PUBLIC_LOCAL_EXPLORER` | Dirección de un explorador para la red local, que no tiene; la usa el recorrido de prueba | — |
+| `NEXT_PUBLIC_LOCAL_MULTICALL` | Dirección del contrato multicall de prueba en la red local (ver "Probarlo contra una red local") | — |
 
 Las variables `NEXT_PUBLIC_` quedan a la vista de cualquiera en el navegador: nunca van claves ahí.
 
@@ -37,9 +38,17 @@ npx hardhat run scripts/create-test-drop.ts --network localhost    # otra termin
 
 El script despliega en la red local y carga un drop que abre en diez minutos. Las direcciones quedan en `ignition/deployments/chain-31337/deployed_addresses.json`; van en `web/.env.local` con `NEXT_PUBLIC_NETWORK=local`.
 
+Para que el sitio lea de la red local igual que de la testnet, falta un paso. En las redes públicas el sitio junta sus preguntas y las manda de una vez a través de un contrato que ya existe ahí (Multicall3); una red local no lo tiene, y sin él cada pregunta viaja sola y por otro camino del relevo. Esto pone uno de prueba en la misma dirección:
+
+```bash
+npx hardhat run scripts/local-multicall.ts --network localhost
+```
+
+y en `web/.env.local` va `NEXT_PUBLIC_LOCAL_MULTICALL=0xcA11bde05977b3631167028862bE2a173976CA11`. Hay que repetir el comando cada vez que se reinicia la red local. Conviene probar siempre así: el 06/12/2026, la primera vez que el recorrido corrió de esta forma, apareció una falla que solo se veía en la testnet con una billetera conectada (el relevo rechazaba la pregunta por el saldo para el gas).
+
 ## Pruebas
 
-- `npm test`: el filtro de la medición (una billetera, un contrato o el identificador de una operación nunca pasan), las líneas que arrancan la medición corridas contra un navegador simulado (cuándo no se le pide nada a Google) y una revisión del código que frena una llamada de medición que nombre la billetera, el nick o un hash.
+- `npm test`: el filtro de la medición (una billetera, un contrato o el identificador de una operación nunca pasan), las líneas que arrancan la medición corridas contra un navegador simulado (cuándo no se le pide nada a Google), una revisión del código que frena una llamada de medición que nombre la billetera, el nick o un hash, y las reglas del relevo de lecturas (qué deja pasar y qué no: `tests/rpcRules.test.mjs`).
 - `python3 tests/ui_walkthrough.py`: recorre el sitio como un comprador en pantalla de celular, con una billetera simulada conectada a la red local. Necesita la red local con el drop ya abierto (adelantar 15 minutos el reloj de la cadena), el sitio armado para esa red con `NEXT_PUBLIC_LOCAL_EXPLORER=https://explorer.invalid` y levantado en el puerto 3100, Python con Playwright y Google Chrome. Cada corrida compra la pieza 101: entre una corrida y otra hay que reiniciar la red local. No corre en las pruebas automáticas de cada cambio.
 - Armado como siempre, el recorrido comprueba además que el sitio no le pide nada a Google. Armado y levantado con `ALLKA_ANALYTICS=on` y corrido con `ANALYTICS=1`, reemplaza el script de Google por uno vacío (el navegador de la prueba no puede llegar a Google) y comprueba qué se le entrega: cada paso del recorrido una sola vez y nunca la billetera, el nick ni el identificador de una operación; también el aviso, NO MEDIR y la señal Global Privacy Control.
 
@@ -62,7 +71,7 @@ Para sumar un evento: agregarlo a `AnalyticsEvents` con sus campos y llamarlo co
 
 ## Cómo está armado
 
-- `src/app`: páginas (`/`, `/prenda/[tokenId]`, `/archivo`) y `api/rpc`, que reenvía al nodo solo pedidos de lectura.
+- `src/app`: páginas (`/`, `/prenda/[tokenId]`, `/archivo`) y `api/rpc`, que reenvía al nodo solo pedidos de lectura. Qué lecturas deja pasar está en `src/lib/rpcRules.ts`.
 - `src/catalog`: los datos de cada prenda (nombre, descripción, talles) y su huella, que el sitio compara con la que guarda el contrato.
 - `src/abi`: las interfaces de los contratos, copiadas de la compilación con `node scripts/export-abis.mjs` desde la raíz.
 - `src/lib/i18n.tsx`: los textos en español y en inglés.
