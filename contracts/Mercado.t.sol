@@ -139,13 +139,15 @@ contract MercadoTest is Test {
         assertEq(smallest.minPrice(), 50);
     }
 
-    /// @dev The share of the brand must not go to nobody, to the market itself or to the NFT contract, where it
-    /// would be lost.
+    /// @dev The share of the brand must not go to nobody, to the market itself, to the NFT contract or to the
+    /// payment token, where it would be lost.
     function test_RevertWhen_DeployingWithAnAccountOfTheBrandThatWouldLoseTheMoney() public {
         vm.expectRevert(abi.encodeWithSelector(Mercado.InvalidRoyaltyRecipient.selector, address(0)));
         new Mercado(prenda, MIN_PRICE, address(0));
         vm.expectRevert(abi.encodeWithSelector(Mercado.InvalidRoyaltyRecipient.selector, address(prenda)));
         new Mercado(prenda, MIN_PRICE, address(prenda));
+        vm.expectRevert(abi.encodeWithSelector(Mercado.InvalidRoyaltyRecipient.selector, address(usdt)));
+        new Mercado(prenda, MIN_PRICE, address(usdt));
 
         address itself = vm.computeCreateAddress(address(this), vm.getNonce(address(this)));
         vm.expectRevert(abi.encodeWithSelector(Mercado.InvalidRoyaltyRecipient.selector, itself));
@@ -1515,7 +1517,8 @@ contract MercadoTest is Test {
  * @notice One offer on the market against a simple model of when it can be taken (fourth review). The model has no
  * way back from "dead", so this also checks that no sequence revives an offer, and that nothing a third party does
  * kills it. It covers what the stateful tests of the three contracts do not: transfers opened, the approval of the
- * NFT given to a wallet, the market disabled. Random sequences of 32 steps out of 14 kinds of operation.
+ * NFT given to a wallet, the market disabled. Random sequences of 32 steps out of 14 kinds of operation. At every
+ * step, what the market answers to {Mercado-isListingLive} is compared with the model too.
  */
 contract MercadoOfferModelTest is Test {
     uint80 internal constant MIN_PRICE = 10 * 10 ** 6;
@@ -1701,9 +1704,12 @@ contract MercadoOfferModelTest is Test {
         bool everRefused;
         for (uint256 i = 0; i < 32; i++) {
             _step(uint8(seed >> (8 * i)));
-            if (paused) continue;
-            bool ok = _canBeTaken();
             bool expected = !dead && !disabled && (approvesForAll || approvedForX == address(mercado));
+            // What the market answers when asked, which does not look at the pause...
+            assertEq(mercado.isListingLive(X), expected, "the market does not say what the model says");
+            if (paused) continue;
+            // ...and what happens when somebody with the price tries.
+            bool ok = _canBeTaken();
             assertEq(ok, expected, "the offer is not as the model says");
             if (everRefused) assertFalse(ok, "an offer came back");
             if (!ok) everRefused = true;

@@ -104,7 +104,7 @@ contract ReentrantBidderMock is IPaymentCallback {
         design = design_;
         price = price_;
         paymentToken.approve(address(mercado), 2 * uint256(price_));
-        mercado.bid(design_, price_, expiresAt, 0);
+        mercado.bid(design_, price_, expiresAt, 0, 0, type(uint256).max, 0);
     }
 
     function onPayment() external {
@@ -115,7 +115,7 @@ contract ReentrantBidderMock is IPaymentCallback {
         } catch (bytes memory reason) {
             withdrawalError = reason;
         }
-        try mercado.bid(design, price, uint48(block.timestamp + 1 days), 0) {
+        try mercado.bid(design, price, uint48(block.timestamp + 1 days), 0, 0, type(uint256).max, 0) {
             newBidWorked = true;
         } catch {}
     }

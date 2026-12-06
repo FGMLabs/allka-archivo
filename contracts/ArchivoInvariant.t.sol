@@ -2,6 +2,8 @@
 pragma solidity 0.8.38;
 
 import {Test} from "forge-std/Test.sol";
+import {IERC20Errors, IERC721Errors} from "@openzeppelin/contracts/interfaces/draft-IERC6093.sol";
+import {Pausable} from "@openzeppelin/contracts/utils/Pausable.sol";
 import {Hashes} from "@openzeppelin/contracts/utils/cryptography/Hashes.sol";
 import {Mercado} from "./Mercado.sol";
 import {Prenda} from "./Prenda.sol";
@@ -70,6 +72,8 @@ contract ArchivoHandler is Test {
         uint80 price;
         uint48 expiresAt;
         uint80 maxStorageFee;
+        uint256 firstTokenId;
+        uint256 lastTokenId;
     }
 
     /// @dev Why an offer cannot be taken, by the books. The first reason that applies, in this order.
@@ -117,6 +121,8 @@ contract ArchivoHandler is Test {
     address public treasuryBook;
     /// @dev The account that receives the share of the brand.
     address public brandBook;
+    /// @dev The account proposed to receive the share of the brand while it has not accepted; nobody otherwise.
+    address public pendingBrandBook;
 
     /// @dev The last drop, the last drop that was closed, garments ever sold and garments ever offered on the
     /// market. Most operations aim at these so that the interesting paths are taken often; the rest of the time
@@ -177,9 +183,14 @@ contract ArchivoHandler is Test {
     uint256 public bidTakesRefusedForTheSeller;
     uint256 public bidTakesRefusedExpired;
     uint256 public bidTakesRefusedForThePrice;
-    uint256 public bidTakesRefusedForTheStorageFee;
+    uint256 public bidTakesRefusedForTheNumber;
+    uint256 public bidTakesRefusedForTheStorage;
     uint256 public bidTakesRefusedForTheMoney;
+    uint256 public bidsTakenBetweenDrops;
+    uint256 public bidsRefusedForThePriceInPlace;
     uint256 public brandChanges;
+    uint256 public brandProposalsLeftWaiting;
+    uint256 public brandChangesAfterWaiting;
 
     constructor(
         Prenda prenda_,
@@ -230,6 +241,23 @@ contract ArchivoHandler is Test {
         return _bids[design][bidder];
     }
 
+    /// @dev From the books: whether the offer of a garment can be taken right now, the pause aside. The same
+    /// reasons as {_refusal}, without the price a buyer states and without the pause.
+    function listingLiveBook(uint256 tokenId) external view returns (bool) {
+        ItemBook memory item = _items[tokenId];
+        ListingBook memory listing = _listings[tokenId];
+        return
+            listing.exists &&
+            block.timestamp <= listing.expiresAt &&
+            item.sold &&
+            !item.burned &&
+            item.holder == listing.seller &&
+            item.moves == listing.moves &&
+            _marketApprovedBy(listing.seller, tokenId) &&
+            revokedForAllBook[listing.seller] == listing.revokedForAll &&
+            revokedForNftBook[tokenId] == listing.revokedForNft;
+    }
+
     function bidDesignCount() external view returns (uint256) {
         return bidDesigns.length;
     }
@@ -242,23 +270,36 @@ contract ArchivoHandler is Test {
         return violations.length;
     }
 
-    /// @dev The fingerprint the handler gives a garment: it changes with every drop the garment goes into, and
-    /// all the garments of a drop share it. For the market, the garments of a drop are one design.
+    /// @dev The fingerprint the handler gives a garment: all the garments of a drop share it, and so do those of
+    /// the drop that comes with it (the first with the second, the third with the fourth...). For the market, the
+    /// garments of those two drops are one design, sold in two editions with storage rules of their own.
     function fingerprint(uint256, uint32 dropId) public pure returns (bytes32) {
-        return keccak256(abi.encode("design of drop", dropId));
+        return keccak256(abi.encode("design of drops", (dropId + 1) / 2));
     }
 
     /// @dev A garment of the same design that somebody holds: one of the same drop, starting to look at a place
     /// given by `seed`. It may be the same garment, and it is the same garment when nobody holds any.
     function _sameDesign(uint256 tokenId, uint256 seed) internal view returns (uint256) {
         uint32 dropId = _items[tokenId].dropId;
+        // Half of the time, a garment of the other drop of the design, if one is held.
+        uint32 sibling = dropId % 2 == 1 ? dropId + 1 : dropId - 1;
+        if (seed % 2 == 1 && sibling <= dropCount) {
+            uint256 found = _heldInDrop(sibling, seed >> 1);
+            if (found != 0) return found;
+        }
+        uint256 own = _heldInDrop(dropId, seed);
+        return own != 0 ? own : tokenId;
+    }
+
+    /// @dev A garment of the drop that somebody holds, or zero.
+    function _heldInDrop(uint32 dropId, uint256 seed) internal view returns (uint256) {
         DropBook memory drop = _drops[dropId];
         for (uint256 i = 0; i < drop.size; i++) {
             uint256 candidate = drop.firstId + ((seed + i) % drop.size);
             ItemBook memory item = _items[candidate];
             if (item.dropId == dropId && item.sold && !item.burned) return candidate;
         }
-        return tokenId;
+        return 0;
     }
 
     function _actor(uint256 seed) internal view returns (address) {
@@ -754,16 +795,46 @@ contract ArchivoHandler is Test {
         price = uint80(bound(price, MIN_PRICE, MAX_PRICE));
         // Half of the bids last a few hours at most, so that some run out before anybody takes them.
         uint48 expiresAt = uint48(block.timestamp + bound(duration >> 1, 1, duration % 2 == 0 ? 6 hours : MAX_BID));
-        // Half of the bids accept whatever storage fee a garment can owe; the others accept little or none.
-        uint80 maxStorageFee = storageSeed % 2 == 0 ? MAX_STORAGE : uint80(bound(storageSeed >> 1, 0, 5 * 10 ** 6));
+        // Three bids in four accept whatever the storage of a garment can cost. Of the others, one in four accepts
+        // only garments whose storage is free for ever, and the rest up to some amount.
+        uint80 maxStorageFee = MAX_STORAGE;
+        if (storageSeed % 4 == 3) {
+            maxStorageFee = (storageSeed >> 2) % 4 == 0 ? 0 : uint80(bound(storageSeed >> 4, 0, MAX_STORAGE));
+        }
+        // Three bids in four accept a garment of any number; the others, only the garment the bid was made for,
+        // or only the numbers up to it.
+        uint256 firstTokenId = 0;
+        uint256 lastTokenId = type(uint256).max;
+        if ((storageSeed >> 40) % 4 == 3) {
+            lastTokenId = tokenId;
+            if ((storageSeed >> 42) % 2 == 0) firstTokenId = tokenId;
+        }
+
+        // The bidder names the price of the bid they have in place, as the market asks. One time in eight they name
+        // another, as somebody would whose bid was taken or changed since they last looked: that bid must fail.
+        uint80 inPlace = _bids[design][bidder].exists ? _bids[design][bidder].price : 0;
+        uint80 named = inPlace;
+        if ((storageSeed >> 44) % 8 == 7) {
+            named = (storageSeed >> 47) % 2 == 0 || inPlace == 0 ? inPlace + 1 : 0;
+            vm.prank(bidder);
+            try mercado.bid(design, price, expiresAt, maxStorageFee, firstTokenId, lastTokenId, named) {
+                violations.push("a bid went through naming a price that is not the one of the bid in place");
+            } catch (bytes memory reason) {
+                if (bytes4(reason) == Mercado.BidNotAsExpected.selector) bidsRefusedForThePriceInPlace += 1;
+                else violations.push("a bid naming another price in place failed for another reason");
+            }
+            return;
+        }
 
         vm.prank(bidder);
-        try mercado.bid(design, price, expiresAt, maxStorageFee) {
+        try mercado.bid(design, price, expiresAt, maxStorageFee, firstTokenId, lastTokenId, named) {
             _bids[design][bidder] = BidBook({
                 exists: true,
                 price: price,
                 expiresAt: expiresAt,
-                maxStorageFee: maxStorageFee
+                maxStorageFee: maxStorageFee,
+                firstTokenId: firstTokenId,
+                lastTokenId: lastTokenId
             });
             if (!_hadBids[design]) {
                 _hadBids[design] = true;
@@ -803,7 +874,8 @@ contract ArchivoHandler is Test {
         }
     }
 
-    /// @dev One attempt to take a bid, and what the books say about it.
+    /// @dev One attempt to take a bid, and what the books say about everything the market looks at, in the order
+    /// in which it looks.
     struct BidTake {
         uint256 tokenId;
         bytes32 design;
@@ -811,12 +883,15 @@ contract ArchivoHandler is Test {
         address caller;
         uint256 statedPrice;
         bool aimed;
-        bool funded;
+        bool alive;
+        bool byHolder;
+        bool approved;
         bool bidExists;
-        bool sellerCan;
         bool inTime;
         bool rightPrice;
+        bool numberAccepted;
         bool storageAccepted;
+        bool funded;
     }
 
     /**
@@ -831,12 +906,8 @@ contract ArchivoHandler is Test {
     function takeBid(uint256 tokenSeed, uint256 bidderSeed, uint256 trick) external {
         BidTake memory take;
         if (!_prepareBidTake(take, tokenSeed, bidderSeed, trick)) return;
-        bool expected = take.sellerCan &&
-            take.inTime &&
-            take.rightPrice &&
-            take.storageAccepted &&
-            take.funded &&
-            !pausedBook;
+        // What the market must answer: nothing if the sale goes through, otherwise the first thing that stops it.
+        bytes4 refusal = _bidRefusal(take);
 
         if (take.funded) {
             vm.startPrank(take.bidder);
@@ -846,14 +917,32 @@ contract ArchivoHandler is Test {
         }
         vm.prank(take.caller);
         try mercado.acceptBid(take.tokenId, take.bidder, take.statedPrice) {
-            if (!expected) violations.push("a bid that should not have been taken was taken");
+            if (refusal != bytes4(0)) violations.push("a bid that should not have been taken was taken");
             _noteBidTaken(take);
-        } catch {
-            if (expected) violations.push("a valid bid could not be taken");
-            _noteBidRefused(take);
+        } catch (bytes memory reason) {
+            if (refusal == bytes4(0)) violations.push("a valid bid could not be taken");
+            else if (bytes4(reason) != refusal) violations.push("a bid was refused for another reason than the books say");
+            _noteBidRefused(take, refusal);
         }
         vm.prank(take.bidder);
         usdt.approve(address(mercado), 0);
+    }
+
+    /// @dev From the books: the error the market must answer to this attempt, or nothing if the sale must go
+    /// through. The checks are in the order of the contract, and the first one that fails decides.
+    function _bidRefusal(BidTake memory take) internal view returns (bytes4) {
+        if (!take.alive) return IERC721Errors.ERC721NonexistentToken.selector;
+        if (!take.byHolder) return Mercado.NotHolder.selector;
+        if (!take.approved) return Mercado.MarketNotApproved.selector;
+        if (!take.bidExists) return Mercado.NoBid.selector;
+        if (!take.inTime) return Mercado.BidExpired.selector;
+        if (!take.rightPrice) return Mercado.PriceNotAsExpected.selector;
+        if (!take.numberAccepted) return Mercado.TokenOutsideBid.selector;
+        if (!take.storageAccepted) return Mercado.StorageCeilingAboveBid.selector;
+        // The money is taken before the NFT moves, and it is the move of the NFT that the pause stops.
+        if (!take.funded) return IERC20Errors.ERC20InsufficientAllowance.selector;
+        if (pausedBook) return Pausable.EnforcedPause.selector;
+        return bytes4(0);
     }
 
     /// @dev Picks the garment, the bidder and the caller, and works out from the books everything the market
@@ -878,8 +967,8 @@ contract ArchivoHandler is Test {
         ItemBook memory item = _items[take.tokenId];
         take.design = fingerprint(take.tokenId, item.dropId);
         BidBook memory taken = _bids[take.design][take.bidder];
-        bool alive = item.sold && !item.burned;
-        take.caller = alive && ((trick >> 8) & 0xff) % 8 != 0 ? item.holder : _actor(bidderSeed >> 8);
+        take.alive = item.sold && !item.burned;
+        take.caller = take.alive && ((trick >> 8) & 0xff) % 8 != 0 ? item.holder : _actor(bidderSeed >> 8);
         if (((trick >> 16) & 0xff) % 2 == 0) {
             vm.prank(take.caller);
             prenda.setApprovalForAll(address(mercado), true);
@@ -890,11 +979,14 @@ contract ArchivoHandler is Test {
             : uint256(MIN_PRICE) + (((trick >> 24) & 0xff) % 7);
         take.funded = ((trick >> 32) & 0xff) % 8 != 0;
 
+        take.byHolder = take.caller == item.holder;
+        take.approved = _marketApprovedBy(take.caller, take.tokenId);
         take.bidExists = taken.exists;
-        take.sellerCan = alive && take.caller == item.holder && _marketApprovedBy(take.caller, take.tokenId);
-        take.inTime = taken.exists && block.timestamp <= taken.expiresAt;
-        take.rightPrice = taken.exists && take.statedPrice == taken.price;
-        take.storageAccepted = alive && taken.exists && _storageFee(take.tokenId) <= taken.maxStorageFee;
+        take.inTime = block.timestamp <= taken.expiresAt;
+        take.rightPrice = take.statedPrice == taken.price;
+        take.numberAccepted = take.tokenId >= taken.firstTokenId && take.tokenId <= taken.lastTokenId;
+        // The ceiling of the storage of a garment is the one of the drop it was sold in.
+        take.storageAccepted = _drops[item.dropId].maxFee <= taken.maxStorageFee;
         return true;
     }
 
@@ -902,7 +994,10 @@ contract ArchivoHandler is Test {
     function _noteBidTaken(BidTake memory take) internal {
         _noteResale(take.caller, take.statedPrice);
         if (_listings[take.tokenId].exists) bidsTakenOverAListing += 1;
-        if (take.aimed && take.tokenId != _lastBidToken) bidsTakenBetweenGarmentsOfADesign += 1;
+        if (take.aimed && take.tokenId != _lastBidToken) {
+            bidsTakenBetweenGarmentsOfADesign += 1;
+            if (_items[take.tokenId].dropId != _items[_lastBidToken].dropId) bidsTakenBetweenDrops += 1;
+        }
         _items[take.tokenId].holder = take.bidder;
         _items[take.tokenId].moves += 1;
         _items[take.tokenId].approved = address(0);
@@ -911,16 +1006,20 @@ contract ArchivoHandler is Test {
         bidsTaken += 1;
     }
 
-    /// @dev Books for a bid that could not be taken: the bidder keeps the money, and the first reason is counted.
-    function _noteBidRefused(BidTake memory take) internal {
+    /// @dev Books for a bid that could not be taken: the bidder keeps the money, and the reason is counted.
+    function _noteBidRefused(BidTake memory take, bytes4 refusal) internal {
         if (take.funded) expectedBalance[take.bidder] += take.statedPrice;
         refusedBidTakes += 1;
-        if (!take.bidExists) return;
-        if (!take.sellerCan) bidTakesRefusedForTheSeller += 1;
-        else if (!take.inTime) bidTakesRefusedExpired += 1;
-        else if (!take.rightPrice) bidTakesRefusedForThePrice += 1;
-        else if (!take.storageAccepted) bidTakesRefusedForTheStorageFee += 1;
-        else if (!take.funded) bidTakesRefusedForTheMoney += 1;
+        if (
+            refusal == IERC721Errors.ERC721NonexistentToken.selector ||
+            refusal == Mercado.NotHolder.selector ||
+            refusal == Mercado.MarketNotApproved.selector
+        ) bidTakesRefusedForTheSeller += 1;
+        else if (refusal == Mercado.BidExpired.selector) bidTakesRefusedExpired += 1;
+        else if (refusal == Mercado.PriceNotAsExpected.selector) bidTakesRefusedForThePrice += 1;
+        else if (refusal == Mercado.TokenOutsideBid.selector) bidTakesRefusedForTheNumber += 1;
+        else if (refusal == Mercado.StorageCeilingAboveBid.selector) bidTakesRefusedForTheStorage += 1;
+        else if (refusal == IERC20Errors.ERC20InsufficientAllowance.selector) bidTakesRefusedForTheMoney += 1;
     }
 
     /// @dev The NFT changes hands through the other market, and maybe comes back. Its offer here is left behind.
@@ -1009,6 +1108,20 @@ contract ArchivoHandler is Test {
         try mercado.acceptRoyaltyRecipient() {
             violations.push("someone who was not proposed became the account of the brand");
         } catch {}
+        // An account that was proposed and has not accepted decides nothing yet, and the account in force cannot
+        // accept a proposal made to another.
+        if (pendingBrandBook != brandBook) {
+            if (pendingBrandBook != address(0)) {
+                vm.prank(pendingBrandBook);
+                try mercado.proposeRoyaltyRecipient(actor) {
+                    violations.push("an account proposed for the brand proposed another before accepting");
+                } catch {}
+            }
+            vm.prank(brandBook);
+            try mercado.acceptRoyaltyRecipient() {
+                violations.push("the account of the brand accepted a proposal that was not made to it");
+            } catch {}
+        }
 
         (uint256 tokenId, bool ok) = _pickItem(tokenSeed);
         if (!ok) return;
@@ -1055,7 +1168,30 @@ contract ArchivoHandler is Test {
         vm.prank(next);
         mercado.acceptRoyaltyRecipient();
         brandBook = next;
+        pendingBrandBook = address(0);
         brandChanges += 1;
+    }
+
+    /// @dev The account of the brand proposes one of the two accounts, or withdraws the proposal, and nobody
+    /// accepts yet: until somebody does, the share of the brand keeps going where it went.
+    function proposeBrand(uint256 seed) external {
+        address next = seed % 4 == 0 ? address(0) : brands[(seed >> 2) % 2];
+        vm.prank(brandBook);
+        mercado.proposeRoyaltyRecipient(next);
+        pendingBrandBook = next;
+        if (next != address(0)) brandProposalsLeftWaiting += 1;
+    }
+
+    /// @dev The account that was proposed accepts, if a proposal is waiting.
+    function acceptBrand() external {
+        address next = pendingBrandBook;
+        if (next == address(0)) return;
+        vm.prank(next);
+        mercado.acceptRoyaltyRecipient();
+        brandBook = next;
+        pendingBrandBook = address(0);
+        brandChanges += 1;
+        brandChangesAfterWaiting += 1;
     }
 
     function letTimePass(uint32 time, bool long_) external {
@@ -1109,7 +1245,7 @@ contract ArchivoInvariantTest is Test {
             secondBrand
         );
 
-        bytes4[] memory selectors = new bytes4[](22);
+        bytes4[] memory selectors = new bytes4[](24);
         selectors[0] = ArchivoHandler.createDrop.selector;
         selectors[1] = ArchivoHandler.closeDrop.selector;
         selectors[2] = ArchivoHandler.createDropWithAUsedNumber.selector;
@@ -1132,6 +1268,8 @@ contract ArchivoInvariantTest is Test {
         selectors[19] = ArchivoHandler.withdrawBid.selector;
         selectors[20] = ArchivoHandler.takeBid.selector;
         selectors[21] = ArchivoHandler.changeBrand.selector;
+        selectors[22] = ArchivoHandler.proposeBrand.selector;
+        selectors[23] = ArchivoHandler.acceptBrand.selector;
         targetSelector(FuzzSelector({addr: address(handler), selectors: selectors}));
         targetContract(address(handler));
     }
@@ -1205,6 +1343,8 @@ contract ArchivoInvariantTest is Test {
             assertEq(recorded.transferCount, listing.moves);
             assertEq(recorded.approvalsForAllRevoked, listing.revokedForAll);
             assertEq(recorded.tokenApprovalsRevoked, listing.revokedForNft);
+            // What the market answers about the offer is what the books say, the pause aside.
+            assertEq(mercado.isListingLive(tokenId), handler.listingLiveBook(tokenId));
         }
         assertEq(alive, handler.liveCount());
 
@@ -1216,10 +1356,13 @@ contract ArchivoInvariantTest is Test {
     }
 
     /// @dev Every bid ever made, by every wallet, for every design that ever got one: the market records exactly
-    /// what the books say, and nothing for a bid that was withdrawn or taken.
+    /// what the books say, and nothing for a bid that was withdrawn or taken. The list of each design
+    /// holds exactly the bids the books have for it, each one once, and says of each whether its bidder has the
+    /// price and approved the market for it.
     function invariant_EveryBidMatchesTheBooks() public view {
         for (uint256 i = 0; i < handler.bidDesignCount(); i++) {
             bytes32 design = handler.bidDesigns(i);
+            uint256 inTheBooks;
             for (uint256 j = 0; j < handler.actorCount(); j++) {
                 address actor = handler.actors(j);
                 ArchivoHandler.BidBook memory book = handler.bidBook(design, actor);
@@ -1227,8 +1370,49 @@ contract ArchivoInvariantTest is Test {
                 assertEq(recorded.price, book.price);
                 assertEq(recorded.expiresAt, book.expiresAt);
                 assertEq(recorded.maxStorageFee, book.maxStorageFee);
+                assertEq(recorded.firstTokenId, book.firstTokenId);
+                assertEq(recorded.lastTokenId, book.lastTokenId);
                 assertEq(recorded.price != 0, book.exists);
+                if (book.exists) inTheBooks += 1;
             }
+
+            assertEq(mercado.bidCountOf(design), inTheBooks);
+            Mercado.ListedBid[] memory listed = mercado.bidsOf(design, 0, type(uint256).max);
+            assertEq(listed.length, inTheBooks);
+            for (uint256 j = 0; j < listed.length; j++) {
+                ArchivoHandler.BidBook memory book = handler.bidBook(design, listed[j].bidder);
+                assertTrue(book.exists);
+                assertEq(listed[j].price, book.price);
+                assertEq(listed[j].expiresAt, book.expiresAt);
+                assertEq(listed[j].maxStorageFee, book.maxStorageFee);
+                assertEq(listed[j].firstTokenId, book.firstTokenId);
+                assertEq(listed[j].lastTokenId, book.lastTokenId);
+                assertEq(
+                    listed[j].funded,
+                    usdt.balanceOf(listed[j].bidder) >= book.price &&
+                        usdt.allowance(listed[j].bidder, address(mercado)) >= book.price
+                );
+                // Each wallet is in the list once.
+                for (uint256 k = 0; k < j; k++) {
+                    assertTrue(listed[k].bidder != listed[j].bidder);
+                }
+            }
+            // Read in pages, as the site would: the pages of one, two and three bids, put together, are the whole
+            // list in the same order, and a page that starts past the end is empty.
+            for (uint256 size = 1; size <= 3; size++) {
+                uint256 at;
+                for (uint256 start = 0; start <= listed.length; start += size) {
+                    Mercado.ListedBid[] memory page = mercado.bidsOf(design, start, size);
+                    assertEq(page.length, start + size <= listed.length ? size : listed.length - start);
+                    for (uint256 k = 0; k < page.length; k++) {
+                        assertEq(page[k].bidder, listed[at].bidder);
+                        assertEq(page[k].funded, listed[at].funded);
+                        at++;
+                    }
+                }
+                assertEq(at, listed.length);
+            }
+            assertEq(mercado.bidsOf(design, listed.length + 1, 3).length, 0);
         }
     }
 
@@ -1238,7 +1422,7 @@ contract ArchivoInvariantTest is Test {
         assertEq(prenda.paused(), handler.pausedBook());
         assertEq(prenda.treasury(), handler.treasuryBook());
         assertEq(mercado.royaltyRecipient(), handler.brandBook());
-        assertEq(mercado.pendingRoyaltyRecipient(), address(0));
+        assertEq(mercado.pendingRoyaltyRecipient(), handler.pendingBrandBook());
         assertEq(venta.dropCount(), handler.dropCount());
         for (uint32 dropId = 1; dropId <= handler.dropCount(); dropId++) {
             assertEq(venta.dropOf(dropId).closed, handler.dropBook(dropId).closed);
@@ -1279,6 +1463,12 @@ contract ArchivoInvariantTest is Test {
     /// first and states the price of the bid, from a bidder that has the money.
     uint256 internal constant TAKE_LAST_BID = 1 | (1 << 8) | (1 << 24) | (1 << 32);
 
+    /// @dev For the last parameter of {ArchivoHandler-placeBid}: a bid that accepts the storage of any garment
+    /// and only the number of the garment it was made for; and one that accepts any number and only garments
+    /// whose storage is free for ever.
+    uint80 internal constant ONLY_THAT_NUMBER = uint80(3) << 40;
+    uint80 internal constant ONLY_FREE_STORAGE = 3;
+
     function _walk(string memory name) internal {
         uint256 steps = 800;
         for (uint256 i = 0; i < steps; i++) {
@@ -1304,13 +1494,23 @@ contract ArchivoInvariantTest is Test {
                 // Now and then somebody bids for the design of a garment that was sold, and sometimes a holder
                 // of a garment of that design takes the bid right away.
                 if (c % 16 < 6) {
-                    handler.placeBid(a >> 16, b >> 16, uint80(c >> 16), uint48(c >> 96), uint80(a >> 128));
+                    // The bid that will be tried with a bidder who has no money accepts any garment of the
+                    // design, so that the money is the one thing missing; the others have whatever terms come out.
+                    handler.placeBid(a >> 16, b >> 16, uint80(c >> 16), uint48(c >> 96), c % 16 == 2 ? 0 : uint80(a >> 128));
                     // With a garment of the design picked by `c`: a plain sale, one whose bidder has no money
                     // and one where the seller states a price that is not the one of the bid.
                     uint256 which = ((c >> 8) % 128) << 1;
                     if (c % 16 < 2) handler.takeBid(0, 0, TAKE_LAST_BID | which);
                     else if (c % 16 == 2) handler.takeBid(0, 0, (TAKE_LAST_BID | which) & ~(uint256(0xff) << 32));
                     else if (c % 16 == 3) handler.takeBid(0, 0, (TAKE_LAST_BID | which) & ~(uint256(0xff) << 24));
+                    else {
+                        // The bidder changes the bid: now it accepts only the garment it was made for (the numbers
+                        // of the bid), or only garments whose storage is free for ever. Then a holder of a garment
+                        // of the design tries to take it.
+                        uint80 terms = c % 16 == 4 ? ONLY_THAT_NUMBER : ONLY_FREE_STORAGE;
+                        handler.placeBid(a >> 16, b >> 16, uint80(c >> 16), uint48(c >> 96) | 1, terms);
+                        handler.takeBid(0, 0, TAKE_LAST_BID | which);
+                    }
                 }
             }
             else if (kind < 39) handler.approveMarket(a, b % 5 != 0);
@@ -1354,7 +1554,14 @@ contract ArchivoInvariantTest is Test {
             else if (kind < 90) handler.setPaused(a % 4 == 0);
             else if (kind < 92) {
                 handler.changeTreasury(a);
-                if (b % 2 == 0) handler.changeBrand(b >> 8);
+                // The account of the brand hands over in one go, or proposes and leaves the proposal waiting
+                // while sales go on, or the proposed account accepts.
+                if (b % 4 == 0) handler.changeBrand(b >> 8);
+                else if (b % 4 < 3) {
+                    if (handler.pendingBrandBook() == address(0)) handler.proposeBrand((b >> 8) | 1);
+                    else if ((b >> 8) % 8 == 0) handler.proposeBrand(0);
+                    else handler.acceptBrand();
+                }
             } else {
                 handler.letTimePass(uint32(a), b % 5 == 0);
                 // After the clock moved, and always after it moved a lot, somebody tries the last bid: it may have
@@ -1397,9 +1604,14 @@ contract ArchivoInvariantTest is Test {
         assertGt(handler.bidTakesRefusedForTheSeller(), 15);
         assertGt(handler.bidTakesRefusedExpired(), 2);
         assertGt(handler.bidTakesRefusedForThePrice(), 1);
-        assertGt(handler.bidTakesRefusedForTheStorageFee(), 0);
+        assertGt(handler.bidTakesRefusedForTheNumber(), 2);
+        assertGt(handler.bidTakesRefusedForTheStorage(), 3);
         assertGt(handler.bidTakesRefusedForTheMoney(), 1);
+        assertGt(handler.bidsTakenBetweenDrops(), 0);
+        assertGt(handler.bidsRefusedForThePriceInPlace(), 2);
         assertGt(handler.brandChanges(), 2);
+        assertGt(handler.brandProposalsLeftWaiting(), 1);
+        assertGt(handler.brandChangesAfterWaiting(), 0);
     }
 
     function _checkEverything() internal view {

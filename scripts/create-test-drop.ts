@@ -1,4 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 import { network } from "hardhat";
 import { getAddress, keccak256, toHex, type Address, type Hex } from "viem";
@@ -31,10 +33,27 @@ const { ignition, viem } = await network.create();
 const publicClient = await viem.getPublicClient();
 const chainId = await publicClient.getChainId();
 
-// On a real network the sale contract is the one of the deployment recorded in ignition/deployments. The test
-// module is not run again there: once the code of a contract changes, Ignition refuses to go over a deployment
-// made with the old code. On the simulated network there is no deployment yet, so the module makes one.
-const recorded = `ignition/deployments/chain-${chainId}/deployed_addresses.json`;
+// Where the sale contract is. This script never deploys on a network that outlives it: a missing folder must not
+// end in a second system on a public network (independent review of the market, 06/12/2026).
+// - If ignition/deployments has a deployment for this chain, the sale contract is the one recorded there. The test
+//   module is not run again: once the code of a contract changes, Ignition refuses to go over a deployment made
+//   with the old code.
+// - Without that folder, on the test network of Conflux eSpace it is the sale contract deployed on 28/11/2026.
+// - Without that folder, on the simulated network (and on a local node, which shares its chain id) the module
+//   makes a deployment. On any other network the script stops.
+const SIMULATED_CHAIN = 31337;
+const TESTNET_CHAIN = 71;
+// Test drops go only to the test network of Conflux eSpace or to a simulated or local one: never anywhere else,
+// even with a deployment recorded for it (second independent review of the market, 06/12/2026).
+if (chainId !== SIMULATED_CHAIN && chainId !== TESTNET_CHAIN) {
+  throw new Error(`This script loads test drops only on chain ${TESTNET_CHAIN} or ${SIMULATED_CHAIN}, not on chain ${chainId}`);
+}
+const KNOWN_SALE_CONTRACTS: Record<number, Address> = {
+  [TESTNET_CHAIN]: "0x5eC50edaa37B336dF0C5b609c8a1Bd68FC3B0a8B",
+};
+// The folder is looked for from the root of the project, wherever the command was run from.
+const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const recorded = path.join(projectRoot, "ignition", "deployments", `chain-${chainId}`, "deployed_addresses.json");
 let ventaAddress: Address;
 if (existsSync(recorded)) {
   const addresses = JSON.parse(readFileSync(recorded, "utf8")) as Record<string, string>;
@@ -43,9 +62,24 @@ if (existsSync(recorded)) {
     throw new Error(`${recorded} names no sale contract: deploy with ignition/modules/Testnet.ts first`);
   }
   ventaAddress = getAddress(found);
-} else {
+} else if (chainId === SIMULATED_CHAIN) {
   const deployed = await ignition.deploy(TestnetModule);
   ventaAddress = deployed.venta.address;
+} else if (KNOWN_SALE_CONTRACTS[chainId] !== undefined) {
+  ventaAddress = KNOWN_SALE_CONTRACTS[chainId];
+} else {
+  throw new Error(
+    `No deployment is recorded for chain ${chainId} (${recorded} is missing) and this script does not deploy on a ` +
+      `live network: deploy first with ignition/modules/Testnet.ts`,
+  );
+}
+// A local node that was restarted has none of what the folder of its previous run recorded.
+const code = await publicClient.getCode({ address: ventaAddress });
+if (code === undefined || code === "0x") {
+  throw new Error(
+    `There is no contract at ${ventaAddress} on chain ${chainId}. If this is a local node that was restarted, ` +
+      `delete the folder ${path.dirname(recorded)} and run this script again`,
+  );
 }
 const venta = await viem.getContractAt("Venta", ventaAddress);
 

@@ -80,32 +80,94 @@ describe("The deployment module for test networks", async function () {
 
   // The module that replaces the market, run against a deployment that already exists: the way a new market gets
   // next to the NFT contract of the testnet, which stays where it is.
-  it("replaces the market of an existing deployment: the new one is authorized and the old one is retired", async function () {
-    const { ignition, viem } = await network.create();
-    const [deployer, , , brand] = await viem.getWalletClients();
+  it("replaces the market of an existing deployment: the new one sells and the old one never does again", async function () {
+    const { ignition, viem, networkHelpers } = await network.create();
+    const [deployer, seller, buyer, brand] = await viem.getWalletClients();
     const existing = await ignition.deploy(TestnetModule);
+    const { usdt, prenda, venta } = existing;
+    const oldMarket = existing.mercado;
+    const usdt0 = (amount: number) => BigInt(amount) * 10n ** 6n;
+    const holder = getAddress(seller.account.address);
+
+    // Before the change: a drop with two garments, both bought by the seller, who lists number 1 on the old market.
+    const opening = (await networkHelpers.time.latest()) + 600 + 60;
+    await venta.write.createDrop([
+      opening,
+      opening,
+      `0x${"00".repeat(32)}`,
+      { freePeriod: 0, feePerPeriod: 0n, maxFee: 0n },
+      [
+        { tokenId: 1n, price: usdt0(10), contentHash: `0x${"11".repeat(32)}` },
+        { tokenId: 2n, price: usdt0(10), contentHash: `0x${"11".repeat(32)}` },
+      ],
+    ]);
+    await networkHelpers.time.increaseTo(opening);
+    await usdt.write.mint([usdt0(20)], { account: seller.account });
+    await usdt.write.approve([venta.address, usdt0(20)], { account: seller.account });
+    await venta.write.buy([1n, 1, usdt0(10), []], { account: seller.account });
+    await venta.write.buy([2n, 1, usdt0(10), []], { account: seller.account });
+    const expiresAt = (await networkHelpers.time.latest()) + 7 * 24 * 60 * 60;
+    await prenda.write.setApprovalForAll([oldMarket.address, true], { account: seller.account });
+    await oldMarket.write.list([1n, usdt0(50), expiresAt], { account: seller.account });
 
     const { mercado } = await ignition.deploy(ReplaceMarketModule, {
       parameters: {
         AllkaArchivoReplaceMarket: {
-          prenda: existing.prenda.address,
-          previousMarket: existing.mercado.address,
+          prenda: prenda.address,
+          previousMarket: oldMarket.address,
           royaltyRecipient: brand.account.address,
         },
       },
     });
 
-    assert.notEqual(getAddress(mercado.address), getAddress(existing.mercado.address));
-    assert.equal(getAddress(await mercado.read.prenda()), getAddress(existing.prenda.address));
-    assert.equal(getAddress(await mercado.read.paymentToken()), getAddress(existing.usdt.address));
+    assert.notEqual(getAddress(mercado.address), getAddress(oldMarket.address));
+    assert.equal(getAddress(await mercado.read.prenda()), getAddress(prenda.address));
+    assert.equal(getAddress(await mercado.read.paymentToken()), getAddress(usdt.address));
     assert.equal(getAddress(await mercado.read.royaltyRecipient()), getAddress(brand.account.address));
     assert.equal(await mercado.read.minPrice(), 1_000_000n);
     // 1 is authorized and 2 is disabled for good.
-    assert.equal(await existing.prenda.read.marketStatus([mercado.address]), 1);
-    assert.equal(await existing.prenda.read.marketStatus([existing.mercado.address]), 2);
+    assert.equal(await prenda.read.marketStatus([mercado.address]), 1);
+    assert.equal(await prenda.read.marketStatus([oldMarket.address]), 2);
     // Nothing else moved: same administration, same sale module.
-    assert.equal(getAddress(await existing.prenda.read.owner()), getAddress(deployer.account.address));
-    assert.equal(await existing.prenda.read.isMinter([existing.venta.address]), true);
+    assert.equal(getAddress(await prenda.read.owner()), getAddress(deployer.account.address));
+    assert.equal(await prenda.read.isMinter([venta.address]), true);
+
+    // The listing left on the old market can never be taken: the NFT contract no longer lets that market move
+    // anything, even with the buyer's money approved and the seller's approval still recorded.
+    await usdt.write.mint([usdt0(100)], { account: buyer.account });
+    await usdt.write.approve([oldMarket.address, usdt0(50)], { account: buyer.account });
+    await viem.assertions.revertWithCustomError(
+      oldMarket.write.buy([1n, usdt0(50)], { account: buyer.account }),
+      prenda,
+      "TransferNotAllowed",
+    );
+    assert.equal(getAddress(await prenda.read.ownerOf([1n])), holder);
+
+    // On the new market the same seller approves, lists and sells: 95% for the seller, 3% for the brand and 2% for
+    // the treasury, which the old market did not split that way.
+    const treasury = getAddress(await prenda.read.treasury());
+    const before = {
+      seller: await usdt.read.balanceOf([holder]),
+      brand: await usdt.read.balanceOf([brand.account.address]),
+      treasury: await usdt.read.balanceOf([treasury]),
+    };
+    await prenda.write.setApprovalForAll([mercado.address, true], { account: seller.account });
+    await mercado.write.list([1n, usdt0(50), expiresAt], { account: seller.account });
+    assert.equal(await mercado.read.isListingLive([1n]), true);
+    await usdt.write.approve([mercado.address, usdt0(50)], { account: buyer.account });
+    await mercado.write.buy([1n, usdt0(50)], { account: buyer.account });
+    assert.equal(getAddress(await prenda.read.ownerOf([1n])), getAddress(buyer.account.address));
+    assert.equal(await usdt.read.balanceOf([holder]), before.seller + 47_500_000n);
+    assert.equal(await usdt.read.balanceOf([brand.account.address]), before.brand + 1_500_000n);
+    assert.equal(await usdt.read.balanceOf([treasury]), before.treasury + 1_000_000n);
+
+    // And a bid for the design is taken there with the other garment.
+    const design = await prenda.read.contentHashOf([2n]);
+    await usdt.write.approve([mercado.address, usdt0(40)], { account: buyer.account });
+    await mercado.write.bid([design, usdt0(40), expiresAt, 0n, 1n, 2n, 0n], { account: buyer.account });
+    await mercado.write.acceptBid([2n, buyer.account.address, usdt0(40)], { account: seller.account });
+    assert.equal(getAddress(await prenda.read.ownerOf([2n])), getAddress(buyer.account.address));
+    assert.equal(await usdt.read.balanceOf([mercado.address]), 0n);
   });
 
   it("the module that replaces the market stops if the account that runs it is not the administration", async function () {
@@ -137,6 +199,23 @@ describe("The deployment module for test networks", async function () {
     );
     // The old market is still the one in force.
     assert.equal(await prenda.read.marketStatus([oldMarket.address]), 1);
+  });
+
+  it("does not replace a market without being told, in its parameters, which market it retires", async function () {
+    const { ignition } = await network.create();
+    await assert.rejects(ignition.deploy(ReplaceMarketModule), (error: Error) => {
+      assert.match(error.message, /prenda|previousMarket/);
+      return true;
+    });
+    await assert.rejects(
+      ignition.deploy(ReplaceMarketModule, {
+        parameters: { AllkaArchivoReplaceMarket: { prenda: "0xB547516c3E028b9eF74d17Da0919DCa60C5bB5BF" } },
+      }),
+      (error: Error) => {
+        assert.match(error.message, /previousMarket/);
+        return true;
+      },
+    );
   });
 
   // The test token can only be deployed on the testnet of Conflux eSpace (71) and on the local simulated network

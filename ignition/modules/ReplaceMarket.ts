@@ -10,17 +10,21 @@ import { buildModule } from "@nomicfoundation/hardhat-ignition/modules";
  * Testnet.ts. Never use this module on mainnet: there the administration is a separate account kept offline, and
  * replacing a market goes through its own procedure.
  *
- * The defaults are the contracts of the deployment of 28/11/2026 on the testnet of Conflux eSpace (see ESTADO.md):
- * on that network the module needs no parameters. Anywhere else, give `prenda` and `previousMarket`.
+ * `prenda` and `previousMarket` have no default: they always come from a parameters file, so that every run says
+ * which market it retires. The file for the first replacement on the testnet of Conflux eSpace, the market of
+ * 28/11/2026, is ignition/parameters/chain-71-mercado-2.json. `previousMarket` has to be the market in force when the
+ * module runs: if it was already disabled, the new market is authorized and the last step fails, leaving the market
+ * in force and the new one both authorized (second independent review of the market, 06/12/2026). The guide
+ * (docs/DESPLIEGUE.md) says how to check that before and after.
  *
- * A deployment remembers the modules it ran. To replace the market a second time on the same network, copy this
- * module under another name: running it again as it is does nothing.
+ * A deployment remembers the modules it ran: run each replacement with its own --deployment-id and its own
+ * parameters file.
  */
 export default buildModule("AllkaArchivoReplaceMarket", (m) => {
   const deployer = m.getAccount(0);
 
-  const prendaAddress = m.getParameter("prenda", "0xB547516c3E028b9eF74d17Da0919DCa60C5bB5BF");
-  const previousMarket = m.getParameter("previousMarket", "0xeD6Db0aF1F92d437D0d4dD2080bC5f9c9FEEB7A0");
+  const prendaAddress = m.getParameter<string>("prenda");
+  const previousMarket = m.getParameter<string>("previousMarket");
   // Amounts are in units of the payment token, which has 6 decimals: 1_000_000 is 1 USDT0.
   const marketMinPrice = m.getParameter("marketMinPrice", 1_000_000n);
   // The account of the brand, which receives 3% of every resale. On a test network, the deploying account.

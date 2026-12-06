@@ -9,6 +9,7 @@ import {Pausable} from "@openzeppelin/contracts/utils/Pausable.sol";
 import {Mercado} from "./Mercado.sol";
 import {Prenda} from "./Prenda.sol";
 import {ReentrantBidderMock} from "./mocks/BuyerMocks.sol";
+import {OpenMarketMock} from "./mocks/OpenMarketMock.sol";
 import {OpenMinterMock} from "./mocks/OpenMinterMock.sol";
 import {
     BlocklistTokenMock,
@@ -92,10 +93,12 @@ abstract contract MercadoBidsSetup is Test {
         vm.stopPrank();
     }
 
-    /// @dev `bidder` bids `price` for the design, for as long as allowed, accepting no storage fee.
+    /// @dev `bidder` bids `price` for the design, for as long as allowed, for an NFT of any number whose storage
+    /// is free for ever. If the bidder already has a bid for the design, this changes it.
     function _bid(address bidder, uint80 price) internal {
+        uint80 inPlace = mercado.bidOf(DESIGN, bidder).price;
         vm.prank(bidder);
-        mercado.bid(DESIGN, price, uint48(block.timestamp + MAX_DURATION), 0);
+        mercado.bid(DESIGN, price, uint48(block.timestamp + MAX_DURATION), 0, 0, type(uint256).max, inPlace);
     }
 
     /// @dev `bidder` has the money, approved it, and bids `price` for the design.
@@ -136,9 +139,9 @@ contract MercadoBidsTest is MercadoBidsSetup {
         uint48 expiresAt = uint48(start + 7 days);
 
         vm.expectEmit(address(mercado));
-        emit Mercado.BidPlaced(DESIGN, bob, PRICE, expiresAt, 4 * 10 ** 6);
+        emit Mercado.BidPlaced(DESIGN, bob, PRICE, expiresAt, 4 * 10 ** 6, 0, type(uint256).max);
         vm.prank(bob);
-        mercado.bid(DESIGN, PRICE, expiresAt, 4 * 10 ** 6);
+        mercado.bid(DESIGN, PRICE, expiresAt, 4 * 10 ** 6, 0, type(uint256).max, 0);
 
         _assertBid(DESIGN, bob, PRICE, expiresAt, 4 * 10 ** 6);
     }
@@ -167,9 +170,9 @@ contract MercadoBidsTest is MercadoBidsSetup {
 
         uint48 expiresAt = uint48(start + 1 days);
         vm.expectEmit(address(mercado));
-        emit Mercado.BidPlaced(DESIGN, bob, 2 * PRICE, expiresAt, 1);
+        emit Mercado.BidPlaced(DESIGN, bob, 2 * PRICE, expiresAt, 1, 0, type(uint256).max);
         vm.prank(bob);
-        mercado.bid(DESIGN, 2 * PRICE, expiresAt, 1);
+        mercado.bid(DESIGN, 2 * PRICE, expiresAt, 1, 0, type(uint256).max, PRICE);
 
         _assertBid(DESIGN, bob, 2 * PRICE, expiresAt, 1);
     }
@@ -178,7 +181,7 @@ contract MercadoBidsTest is MercadoBidsSetup {
         _bid(bob, PRICE);
         _bid(carol, 2 * PRICE);
         vm.prank(bob);
-        mercado.bid(OTHER_DESIGN, 3 * PRICE, uint48(start + 1 days), 0);
+        mercado.bid(OTHER_DESIGN, 3 * PRICE, uint48(start + 1 days), 0, 0, type(uint256).max, 0);
 
         assertEq(mercado.bidOf(DESIGN, bob).price, PRICE);
         assertEq(mercado.bidOf(DESIGN, carol).price, 2 * PRICE);
@@ -209,9 +212,9 @@ contract MercadoBidsTest is MercadoBidsSetup {
 
     function test_BidWorksAtTheMinimumPriceAndForTheShortestAndLongestTime() public {
         vm.startPrank(bob);
-        mercado.bid(DESIGN, MIN_PRICE, uint48(start + 1), 0);
+        mercado.bid(DESIGN, MIN_PRICE, uint48(start + 1), 0, 0, type(uint256).max, 0);
         _assertBid(DESIGN, bob, MIN_PRICE, uint48(start + 1), 0);
-        mercado.bid(DESIGN, MIN_PRICE, uint48(start + MAX_DURATION), type(uint80).max);
+        mercado.bid(DESIGN, MIN_PRICE, uint48(start + MAX_DURATION), type(uint80).max, 0, type(uint256).max, MIN_PRICE);
         _assertBid(DESIGN, bob, MIN_PRICE, uint48(start + MAX_DURATION), type(uint80).max);
         vm.stopPrank();
     }
@@ -219,15 +222,15 @@ contract MercadoBidsTest is MercadoBidsSetup {
     function test_RevertWhen_BiddingForNoDesign() public {
         vm.prank(bob);
         vm.expectRevert(Mercado.EmptyDesign.selector);
-        mercado.bid(bytes32(0), PRICE, uint48(start + 1 days), 0);
+        mercado.bid(bytes32(0), PRICE, uint48(start + 1 days), 0, 0, type(uint256).max, 0);
     }
 
     function test_RevertWhen_TheBidIsBelowTheMinimum() public {
         vm.startPrank(bob);
         vm.expectRevert(abi.encodeWithSelector(Mercado.PriceBelowMinimum.selector, MIN_PRICE - 1, MIN_PRICE));
-        mercado.bid(DESIGN, MIN_PRICE - 1, uint48(start + 1 days), 0);
+        mercado.bid(DESIGN, MIN_PRICE - 1, uint48(start + 1 days), 0, 0, type(uint256).max, 0);
         vm.expectRevert(abi.encodeWithSelector(Mercado.PriceBelowMinimum.selector, uint80(0), MIN_PRICE));
-        mercado.bid(DESIGN, 0, uint48(start + 1 days), 0);
+        mercado.bid(DESIGN, 0, uint48(start + 1 days), 0, 0, type(uint256).max, 0);
         vm.stopPrank();
 
         _assertNoBid(DESIGN, bob);
@@ -239,11 +242,11 @@ contract MercadoBidsTest is MercadoBidsSetup {
 
         vm.startPrank(bob);
         vm.expectRevert(abi.encodeWithSelector(Mercado.InvalidExpiry.selector, uint48(block.timestamp), latest));
-        mercado.bid(DESIGN, PRICE, uint48(block.timestamp), 0);
+        mercado.bid(DESIGN, PRICE, uint48(block.timestamp), 0, 0, type(uint256).max, 0);
         vm.expectRevert(abi.encodeWithSelector(Mercado.InvalidExpiry.selector, uint48(block.timestamp - 1), latest));
-        mercado.bid(DESIGN, PRICE, uint48(block.timestamp - 1), 0);
+        mercado.bid(DESIGN, PRICE, uint48(block.timestamp - 1), 0, 0, type(uint256).max, 0);
         vm.expectRevert(abi.encodeWithSelector(Mercado.InvalidExpiry.selector, uint48(latest + 1), latest));
-        mercado.bid(DESIGN, PRICE, uint48(latest + 1), 0);
+        mercado.bid(DESIGN, PRICE, uint48(latest + 1), 0, 0, type(uint256).max, 0);
         vm.stopPrank();
 
         _assertNoBid(DESIGN, bob);
@@ -252,13 +255,142 @@ contract MercadoBidsTest is MercadoBidsSetup {
     function test_RefusedBidLeavesThePreviousOneUntouched() public {
         uint48 expiresAt = uint48(start + 2 days);
         vm.startPrank(bob);
-        mercado.bid(DESIGN, PRICE, expiresAt, 7);
+        mercado.bid(DESIGN, PRICE, expiresAt, 7, 0, type(uint256).max, 0);
 
         vm.expectRevert(abi.encodeWithSelector(Mercado.PriceBelowMinimum.selector, MIN_PRICE - 1, MIN_PRICE));
-        mercado.bid(DESIGN, MIN_PRICE - 1, uint48(start + 1 days), 0);
+        mercado.bid(DESIGN, MIN_PRICE - 1, uint48(start + 1 days), 0, 0, type(uint256).max, 0);
         vm.stopPrank();
 
         _assertBid(DESIGN, bob, PRICE, expiresAt, 7);
+    }
+
+    // ------------------------------------------------------------------------------------------------------------
+    // Changing a bid: the bidder names the price of the one in place
+    // ------------------------------------------------------------------------------------------------------------
+
+    function test_RevertWhen_AChangeNamesAPriceThatIsNotTheOneOfTheBidInPlace() public {
+        _bid(bob, PRICE);
+
+        vm.startPrank(bob);
+        // No bid in place, as somebody would say who is making a first bid.
+        vm.expectRevert(abi.encodeWithSelector(Mercado.BidNotAsExpected.selector, DESIGN, PRICE, uint80(0)));
+        mercado.bid(DESIGN, 2 * PRICE, uint48(start + 1 days), 1, 0, type(uint256).max, 0);
+        // A unit more and a unit less.
+        vm.expectRevert(abi.encodeWithSelector(Mercado.BidNotAsExpected.selector, DESIGN, PRICE, PRICE + 1));
+        mercado.bid(DESIGN, 2 * PRICE, uint48(start + 1 days), 1, 0, type(uint256).max, PRICE + 1);
+        vm.expectRevert(abi.encodeWithSelector(Mercado.BidNotAsExpected.selector, DESIGN, PRICE, PRICE - 1));
+        mercado.bid(DESIGN, 2 * PRICE, uint48(start + 1 days), 1, 0, type(uint256).max, PRICE - 1);
+        // The new price itself.
+        vm.expectRevert(abi.encodeWithSelector(Mercado.BidNotAsExpected.selector, DESIGN, PRICE, 2 * PRICE));
+        mercado.bid(DESIGN, 2 * PRICE, uint48(start + 1 days), 1, 0, type(uint256).max, 2 * PRICE);
+        vm.stopPrank();
+
+        _assertBid(DESIGN, bob, PRICE, uint48(start + MAX_DURATION), 0);
+        assertEq(mercado.bidCountOf(DESIGN), 1);
+    }
+
+    function test_RevertWhen_AFirstBidNamesABidInPlace() public {
+        vm.prank(bob);
+        vm.expectRevert(abi.encodeWithSelector(Mercado.BidNotAsExpected.selector, DESIGN, uint80(0), PRICE));
+        mercado.bid(DESIGN, PRICE, uint48(start + 1 days), 0, 0, type(uint256).max, PRICE);
+
+        _assertNoBid(DESIGN, bob);
+        assertEq(mercado.bidCountOf(DESIGN), 0);
+    }
+
+    /// @dev The bid in place is the caller's own for that design: neither the bid of somebody else for it nor the
+    /// caller's bid for another design counts.
+    function test_RevertWhen_TheBidNamedIsOfAnotherAccountOrForAnotherDesign() public {
+        _bid(carol, PRICE);
+        vm.prank(bob);
+        mercado.bid(OTHER_DESIGN, PRICE, uint48(start + 1 days), 0, 0, type(uint256).max, 0);
+
+        vm.prank(bob);
+        vm.expectRevert(abi.encodeWithSelector(Mercado.BidNotAsExpected.selector, DESIGN, uint80(0), PRICE));
+        mercado.bid(DESIGN, 2 * PRICE, uint48(start + 1 days), 0, 0, type(uint256).max, PRICE);
+
+        _assertNoBid(DESIGN, bob);
+        assertEq(mercado.bidOf(DESIGN, carol).price, PRICE);
+        assertEq(mercado.bidOf(OTHER_DESIGN, bob).price, PRICE);
+    }
+
+    /// @dev A change can keep the price and move the rest: it names that same price.
+    function test_BidCanChangeItsTermsAndKeepItsPrice() public {
+        _bid(bob, PRICE);
+
+        vm.prank(bob);
+        mercado.bid(DESIGN, PRICE, uint48(start + 1 days), 7, 3, 9, PRICE);
+
+        _assertBid(DESIGN, bob, PRICE, uint48(start + 1 days), 7);
+        assertEq(mercado.bidOf(DESIGN, bob).firstTokenId, 3);
+        assertEq(mercado.bidOf(DESIGN, bob).lastTokenId, 9);
+        assertEq(mercado.bidCountOf(DESIGN), 1);
+    }
+
+    /// @dev Bob wants ONE garment. He has a bid of 100, money for two and a standing approval, and sends "raise it
+    /// to 120". Alice's sale into the bid of 100 lands first. If the change did not name the bid it changes, it
+    /// would be a second bid, and carol could sell bob a second garment for 120.
+    function test_RevertWhen_ABidIsRaisedAfterTheOneInPlaceWasTaken() public {
+        _sellAndApprove(alice, TOKEN);
+        _sellAndApprove(carol, TWIN);
+        vm.startPrank(bob);
+        usdt.mint(220 * 10 ** 6);
+        usdt.approve(address(mercado), type(uint256).max);
+        vm.stopPrank();
+        _bid(bob, PRICE);
+
+        vm.prank(alice);
+        mercado.acceptBid(TOKEN, bob, PRICE);
+
+        vm.prank(bob);
+        vm.expectRevert(abi.encodeWithSelector(Mercado.BidNotAsExpected.selector, DESIGN, uint80(0), PRICE));
+        mercado.bid(DESIGN, 120 * 10 ** 6, uint48(start + 1 days), 0, 0, type(uint256).max, PRICE);
+
+        // Bob holds one garment, kept the rest of his money and has no bid: carol has nothing to sell into.
+        _assertNoBid(DESIGN, bob);
+        vm.prank(carol);
+        vm.expectRevert(abi.encodeWithSelector(Mercado.NoBid.selector, DESIGN, bob));
+        mercado.acceptBid(TWIN, bob, 120 * 10 ** 6);
+        assertEq(prenda.balanceOf(bob), 1);
+        assertEq(usdt.balanceOf(bob), 120 * 10 ** 6);
+    }
+
+    /// @dev The same after a withdrawal: a change sent before the withdrawal landed does not bring the bid back.
+    function test_RevertWhen_ABidIsChangedAfterItWasWithdrawn() public {
+        _bid(bob, PRICE);
+        vm.prank(bob);
+        mercado.cancelBid(DESIGN);
+
+        vm.prank(bob);
+        vm.expectRevert(abi.encodeWithSelector(Mercado.BidNotAsExpected.selector, DESIGN, uint80(0), PRICE));
+        mercado.bid(DESIGN, 2 * PRICE, uint48(start + 1 days), 0, 0, type(uint256).max, PRICE);
+
+        _assertNoBid(DESIGN, bob);
+        assertEq(mercado.bidCountOf(DESIGN), 0);
+    }
+
+    /// @dev Whatever bid is in place and whatever price is named, the bid goes through exactly when the two match.
+    function testFuzz_BidGoesThroughExactlyWhenItNamesThePriceInPlace(uint80 inPlace, uint80 named, uint80 price) public {
+        price = uint80(bound(price, MIN_PRICE, type(uint80).max));
+        // Half of the time bob has a bid in place.
+        inPlace = inPlace % 2 == 0 ? 0 : uint80(bound(inPlace, MIN_PRICE, type(uint80).max));
+        if (inPlace != 0) {
+            vm.prank(bob);
+            mercado.bid(DESIGN, inPlace, uint48(start + 1 days), 0, 0, type(uint256).max, 0);
+        }
+        // One time in four he names it; otherwise any number, which may happen to be it.
+        if (named % 4 == 0) named = inPlace;
+        bool matches = named == inPlace;
+
+        vm.prank(bob);
+        if (!matches) {
+            vm.expectRevert(abi.encodeWithSelector(Mercado.BidNotAsExpected.selector, DESIGN, inPlace, named));
+        }
+        mercado.bid(DESIGN, price, uint48(start + 2 days), 0, 0, type(uint256).max, named);
+
+        assertEq(mercado.bidOf(DESIGN, bob).price, matches ? price : inPlace);
+        assertEq(mercado.bidOf(DESIGN, bob).expiresAt, matches ? uint48(start + 2 days) : inPlace != 0 ? uint48(start + 1 days) : 0);
+        assertEq(mercado.bidCountOf(DESIGN), matches || inPlace != 0 ? 1 : 0);
     }
 
     // ------------------------------------------------------------------------------------------------------------
@@ -292,7 +424,7 @@ contract MercadoBidsTest is MercadoBidsSetup {
         _bid(bob, PRICE);
         _bid(carol, PRICE);
         vm.prank(bob);
-        mercado.bid(OTHER_DESIGN, PRICE, uint48(start + 1 days), 0);
+        mercado.bid(OTHER_DESIGN, PRICE, uint48(start + 1 days), 0, 0, type(uint256).max, 0);
 
         vm.prank(bob);
         mercado.cancelBid(DESIGN);
@@ -473,6 +605,31 @@ contract MercadoBidsTest is MercadoBidsSetup {
         assertEq(usdt.balanceOf(bob), PRICE);
     }
 
+    /// @dev Once transfers are opened a holder can approve a wallet for an NFT or for all of them. That wallet can
+    /// move the NFT itself, but it cannot sell it into a bid: only the holder decides at what price the NFT goes.
+    /// (The second review of the bids found that no test noticed a market that let it.)
+    function test_RevertWhen_AWalletApprovedByTheHolderTakesTheBidAfterTransfersAreOpened() public {
+        _sellAndApprove(alice, TOKEN);
+        _fundAndBid(bob, PRICE);
+        vm.prank(admin);
+        prenda.openTransfers();
+
+        vm.prank(alice);
+        prenda.approve(stranger, TOKEN);
+        vm.prank(stranger);
+        vm.expectRevert(abi.encodeWithSelector(Mercado.NotHolder.selector, TOKEN, stranger));
+        mercado.acceptBid(TOKEN, bob, PRICE);
+
+        vm.prank(alice);
+        prenda.setApprovalForAll(stranger, true);
+        vm.prank(stranger);
+        vm.expectRevert(abi.encodeWithSelector(Mercado.NotHolder.selector, TOKEN, stranger));
+        mercado.acceptBid(TOKEN, bob, PRICE);
+
+        _assertNothingHappened();
+        assertEq(usdt.balanceOf(bob), PRICE);
+    }
+
     /// @dev A bidder that bids very low cannot pull an NFT out of a holder who approved the market.
     function test_RevertWhen_TheBidderTriesToBuyAnApprovedNftAtTheirOwnPrice() public {
         _sellAndApprove(alice, TOKEN);
@@ -560,10 +717,12 @@ contract MercadoBidsTest is MercadoBidsSetup {
         assertEq(usdt.balanceOf(alice), 0);
     }
 
-    /// @dev The price has to be exactly the one the seller saw, as in a purchase: a higher bid is a new bid.
+    /// @dev The price has to be exactly the one the seller saw, as in a purchase. Alice saw a bid of 100 and bob
+    /// raises it to 200 just before her sale lands: the sale she signed was for 100, and it does not go through.
     function test_RevertWhen_TheBidderRaisedThePrice() public {
         _sellAndApprove(alice, TOKEN);
         _fundAndApprove(bob, 2 * uint256(PRICE));
+        _bid(bob, PRICE);
         _bid(bob, 2 * PRICE);
 
         vm.prank(alice);
@@ -573,6 +732,8 @@ contract MercadoBidsTest is MercadoBidsSetup {
         mercado.acceptBid(TOKEN, bob, PRICE);
 
         assertEq(prenda.ownerOf(TOKEN), alice);
+        assertEq(usdt.balanceOf(bob), 2 * uint256(PRICE));
+        assertEq(mercado.bidOf(DESIGN, bob).price, 2 * PRICE);
     }
 
     function test_RevertWhen_TheStatedPriceOnlyMatchesInItsLowerBits() public {
@@ -588,31 +749,41 @@ contract MercadoBidsTest is MercadoBidsSetup {
     }
 
     // ------------------------------------------------------------------------------------------------------------
-    // The storage fee the bidder accepts
+    // The storage the bidder accepts
     // ------------------------------------------------------------------------------------------------------------
+
+    /// @dev The most the storage of a garment sold with {_sellWithStorage} can ever cost.
+    uint80 internal constant CEILING = 20 * 10 ** 6;
 
     /// @dev A garment with one free month of storage and then 5 USDT0 for every 30 days, up to 20.
     function _sellWithStorage(address to, uint256 tokenId) internal {
         minter.mint(
             to,
             tokenId,
-            Prenda.StorageTerms({freePeriod: 30 days, feePerPeriod: 5 * 10 ** 6, maxFee: 20 * 10 ** 6}),
+            Prenda.StorageTerms({freePeriod: 30 days, feePerPeriod: 5 * 10 ** 6, maxFee: CEILING}),
             DESIGN
         );
         _approveMercado(to);
     }
 
-    /// @dev Garments of one design owe different storage fees: each one counts its free month from its own first
-    /// sale. A bid that accepts no storage fee cannot be filled with the garment that already owes one.
-    function test_RevertWhen_TheNftOwesMoreStorageThanTheBidAccepts() public {
+    /// @dev `bidder` has the money and bids PRICE for a garment whose storage can cost `maxStorageFee` at most.
+    function _fundAndBidAccepting(address bidder, uint80 maxStorageFee) internal {
+        _fundAndApprove(bidder, PRICE);
+        uint80 inPlace = mercado.bidOf(DESIGN, bidder).price;
+        vm.prank(bidder);
+        mercado.bid(DESIGN, PRICE, uint48(block.timestamp + MAX_DURATION), maxStorageFee, 0, type(uint256).max, inPlace);
+    }
+
+    /// @dev What the bid looks at is the ceiling of the storage rules of the garment, not what it owes today: a
+    /// garment that owes nothing yet cannot take a bid that accepts less than its storage can come to cost.
+    function test_RevertWhen_TheStorageOfTheNftCanCostMoreThanTheBidAccepts() public {
         _sellWithStorage(alice, TOKEN);
-        vm.warp(start + 60 days);
-        assertEq(prenda.storageFeeOf(TOKEN), 5 * 10 ** 6);
-        _fundAndBid(bob, PRICE);
+        assertEq(prenda.storageFeeOf(TOKEN), 0);
+        _fundAndBidAccepting(bob, CEILING - 1);
 
         vm.prank(alice);
         vm.expectRevert(
-            abi.encodeWithSelector(Mercado.StorageFeeAboveBid.selector, TOKEN, uint256(5 * 10 ** 6), uint80(0))
+            abi.encodeWithSelector(Mercado.StorageCeilingAboveBid.selector, TOKEN, uint256(CEILING), CEILING - 1)
         );
         mercado.acceptBid(TOKEN, bob, PRICE);
 
@@ -620,28 +791,24 @@ contract MercadoBidsTest is MercadoBidsSetup {
         assertEq(usdt.balanceOf(bob), PRICE);
     }
 
-    function test_TheGarmentOfTheDesignThatOwesNothingCanTakeTheSameBid() public {
+    function test_RevertWhen_TheBidAcceptsNoStorageAndTheNftHasAStorageFee() public {
         _sellWithStorage(alice, TOKEN);
-        vm.warp(start + 45 days);
-        _sellWithStorage(carol, TWIN);
-        vm.warp(start + 60 days);
-        assertEq(prenda.storageFeeOf(TOKEN), 5 * 10 ** 6);
-        assertEq(prenda.storageFeeOf(TWIN), 0);
         _fundAndBid(bob, PRICE);
 
-        vm.prank(carol);
-        mercado.acceptBid(TWIN, bob, PRICE);
+        vm.prank(alice);
+        vm.expectRevert(
+            abi.encodeWithSelector(Mercado.StorageCeilingAboveBid.selector, TOKEN, uint256(CEILING), uint80(0))
+        );
+        mercado.acceptBid(TOKEN, bob, PRICE);
 
-        assertEq(prenda.ownerOf(TWIN), bob);
-        assertEq(prenda.storageFeeOf(TWIN), 0);
+        assertEq(prenda.ownerOf(TOKEN), alice);
     }
 
-    function test_AcceptBidWorksWhenTheNftOwesExactlyWhatTheBidAccepts() public {
+    function test_AcceptBidWorksWhenTheCeilingIsExactlyWhatTheBidAccepts() public {
         _sellWithStorage(alice, TOKEN);
         vm.warp(start + 60 days);
-        _fundAndApprove(bob, PRICE);
-        vm.prank(bob);
-        mercado.bid(DESIGN, PRICE, uint48(block.timestamp + 1 days), 5 * 10 ** 6);
+        assertEq(prenda.storageFeeOf(TOKEN), 5 * 10 ** 6);
+        _fundAndBidAccepting(bob, CEILING);
 
         vm.prank(alice);
         mercado.acceptBid(TOKEN, bob, PRICE);
@@ -652,43 +819,239 @@ contract MercadoBidsTest is MercadoBidsSetup {
         assertEq(prenda.storageFeeOf(TOKEN), 5 * 10 ** 6);
     }
 
-    /// @dev The fee is looked at in the moment of the sale: one more instalment and the same bid no longer fits.
-    function test_RevertWhen_AnotherInstalmentWasAddedSinceTheBid() public {
+    /// @dev Under the ceiling the bid accepts, what the garment owes on the day of the sale does not matter: the
+    /// one that owes nothing and the one that already owes everything take the same bid.
+    function test_GarmentsUnderTheCeilingTakeTheBidWhateverTheyOweToday() public {
         _sellWithStorage(alice, TOKEN);
-        vm.warp(start + 60 days);
-        _fundAndApprove(bob, PRICE);
-        vm.prank(bob);
-        mercado.bid(DESIGN, PRICE, uint48(block.timestamp + MAX_DURATION), 5 * 10 ** 6);
-        vm.warp(start + 90 days);
+        vm.warp(start + 400 days);
+        _sellWithStorage(carol, TWIN);
+        assertEq(prenda.storageFeeOf(TOKEN), CEILING);
+        assertEq(prenda.storageFeeOf(TWIN), 0);
+        _fundAndBidAccepting(bob, CEILING);
+        _fundAndBidAccepting(stranger, CEILING);
 
         vm.prank(alice);
-        vm.expectRevert(
-            abi.encodeWithSelector(
-                Mercado.StorageFeeAboveBid.selector,
-                TOKEN,
-                uint256(10 * 10 ** 6),
-                uint80(5 * 10 ** 6)
-            )
-        );
         mercado.acceptBid(TOKEN, bob, PRICE);
+        vm.prank(carol);
+        mercado.acceptBid(TWIN, stranger, PRICE);
 
-        assertEq(prenda.ownerOf(TOKEN), alice);
+        assertEq(prenda.ownerOf(TOKEN), bob);
+        assertEq(prenda.ownerOf(TWIN), stranger);
     }
 
-    /// @dev The administration can give garments more free storage. A garment that owes nothing after that fits
-    /// a bid that accepts no storage fee.
-    function test_AcceptBidWorksAfterTheStorageFeeWasWaived() public {
+    /// @dev Time does not change which garments a bid accepts: what a garment owes grows, its ceiling never moves.
+    function test_BidKeepsAcceptingTheNftAsItsStorageFeeGrows() public {
+        minter.mint(
+            alice,
+            TOKEN,
+            Prenda.StorageTerms({freePeriod: 0, feePerPeriod: 5 * 10 ** 6, maxFee: CEILING}),
+            DESIGN
+        );
+        _approveMercado(alice);
+        _fundAndBidAccepting(bob, CEILING);
+        assertEq(prenda.storageFeeOf(TOKEN), 0);
+
+        // The last second of the bid: the garment owes its first instalment by now.
+        vm.warp(start + MAX_DURATION);
+        assertEq(prenda.storageFeeOf(TOKEN), 5 * 10 ** 6);
+        vm.prank(alice);
+        mercado.acceptBid(TOKEN, bob, PRICE);
+
+        assertEq(prenda.ownerOf(TOKEN), bob);
+    }
+
+    /// @dev The administration can give garments more free storage. That lowers what a garment owes, not what its
+    /// storage can come to cost: the bid that did not accept it still does not.
+    function test_RevertWhen_TheStorageFeeWasWaivedButTheCeilingIsStillAboveTheBid() public {
         _sellWithStorage(alice, TOKEN);
         vm.warp(start + 60 days);
-        _fundAndBid(bob, PRICE);
+        _fundAndBidAccepting(bob, CEILING - 1);
         vm.prank(admin);
         prenda.extendFreeStorageForAll(uint48(block.timestamp + 30 days));
         assertEq(prenda.storageFeeOf(TOKEN), 0);
 
         vm.prank(alice);
+        vm.expectRevert(
+            abi.encodeWithSelector(Mercado.StorageCeilingAboveBid.selector, TOKEN, uint256(CEILING), CEILING - 1)
+        );
+        mercado.acceptBid(TOKEN, bob, PRICE);
+    }
+
+    /// @dev What the second review of the bids found: somebody who can create NFTs makes a new one with the
+    /// fingerprint of a design people bid for and with storage that costs much more, to sell it into their bids.
+    /// The bid accepts the garments of the design as they were sold, and not that one.
+    function test_RevertWhen_ANewNftOfTheDesignWithDearerStorageIsSoldIntoTheBid() public {
+        _sellWithStorage(alice, TOKEN);
+        _fundAndBidAccepting(bob, CEILING);
+        minter.mint(
+            carol,
+            TWIN,
+            Prenda.StorageTerms({freePeriod: 0, feePerPeriod: 100 * 10 ** 6, maxFee: 100 * 10 ** 6}),
+            DESIGN
+        );
+        _approveMercado(carol);
+        assertEq(prenda.storageFeeOf(TWIN), 0);
+
+        vm.prank(carol);
+        vm.expectRevert(
+            abi.encodeWithSelector(Mercado.StorageCeilingAboveBid.selector, TWIN, uint256(100 * 10 ** 6), CEILING)
+        );
+        mercado.acceptBid(TWIN, bob, PRICE);
+
+        assertEq(prenda.ownerOf(TWIN), carol);
+        assertEq(usdt.balanceOf(bob), PRICE);
+    }
+
+    function testFuzz_BidAcceptsTheNftExactlyWhenItsCeilingIsNotAboveWhatItAccepts(uint80 ceiling, uint80 accepted) public {
+        ceiling = uint80(bound(ceiling, 0, 1_000 * 10 ** 6));
+        accepted = uint80(bound(accepted, 0, 1_000 * 10 ** 6));
+        // Storage rules have a ceiling of zero exactly when they charge nothing.
+        minter.mint(
+            alice,
+            TOKEN,
+            Prenda.StorageTerms({freePeriod: 0, feePerPeriod: ceiling == 0 ? 0 : 1, maxFee: ceiling}),
+            DESIGN
+        );
+        _approveMercado(alice);
+        _fundAndBidAccepting(bob, accepted);
+
+        vm.prank(alice);
+        if (ceiling > accepted) {
+            vm.expectRevert(
+                abi.encodeWithSelector(Mercado.StorageCeilingAboveBid.selector, TOKEN, uint256(ceiling), accepted)
+            );
+        }
+        mercado.acceptBid(TOKEN, bob, PRICE);
+
+        assertEq(prenda.ownerOf(TOKEN), ceiling > accepted ? alice : bob);
+    }
+
+    // ------------------------------------------------------------------------------------------------------------
+    // The numbers of NFT the bidder accepts
+    // ------------------------------------------------------------------------------------------------------------
+
+    /// @dev `bidder` has the money and bids PRICE for a garment of the design numbered from `first` to `last`.
+    function _fundAndBidForNumbers(address bidder, uint256 first, uint256 last) internal {
+        _fundAndApprove(bidder, PRICE);
+        uint80 inPlace = mercado.bidOf(DESIGN, bidder).price;
+        vm.prank(bidder);
+        mercado.bid(DESIGN, PRICE, uint48(block.timestamp + MAX_DURATION), 0, first, last, inPlace);
+    }
+
+    function test_BidRecordsTheNumbersItAccepts() public {
+        uint48 expiresAt = uint48(start + 1 days);
+        vm.expectEmit(address(mercado));
+        emit Mercado.BidPlaced(DESIGN, bob, PRICE, expiresAt, 3, 201, 203);
+        vm.prank(bob);
+        mercado.bid(DESIGN, PRICE, expiresAt, 3, 201, 203, 0);
+
+        Mercado.Bid memory recorded = mercado.bidOf(DESIGN, bob);
+        assertEq(recorded.firstTokenId, 201);
+        assertEq(recorded.lastTokenId, 203);
+    }
+
+    function test_BidAgainChangesTheNumbersItAccepts() public {
+        _fundAndBidForNumbers(bob, 5, 9);
+        _fundAndBidForNumbers(bob, TOKEN, TWIN);
+
+        Mercado.Bid memory recorded = mercado.bidOf(DESIGN, bob);
+        assertEq(recorded.firstTokenId, TOKEN);
+        assertEq(recorded.lastTokenId, TWIN);
+    }
+
+    function test_RevertWhen_TheNumbersOfTheBidAreBackwards() public {
+        vm.prank(bob);
+        vm.expectRevert(abi.encodeWithSelector(Mercado.InvalidTokenRange.selector, uint256(2), uint256(1)));
+        mercado.bid(DESIGN, PRICE, uint48(start + 1 days), 0, 2, 1, 0);
+
+        _assertNoBid(DESIGN, bob);
+        assertEq(mercado.bidCountOf(DESIGN), 0);
+    }
+
+    function test_BidForOneNumberIsTakenWithThatNft() public {
+        _sellAndApprove(alice, TOKEN);
+        _fundAndBidForNumbers(bob, TOKEN, TOKEN);
+
+        vm.prank(alice);
         mercado.acceptBid(TOKEN, bob, PRICE);
 
         assertEq(prenda.ownerOf(TOKEN), bob);
+    }
+
+    function test_RevertWhen_TheNftIsBelowTheNumbersOfTheBid() public {
+        _sellAndApprove(alice, TOKEN);
+        _fundAndBidForNumbers(bob, TOKEN + 1, TOKEN + 5);
+
+        vm.prank(alice);
+        vm.expectRevert(abi.encodeWithSelector(Mercado.TokenOutsideBid.selector, TOKEN, TOKEN + 1, TOKEN + 5));
+        mercado.acceptBid(TOKEN, bob, PRICE);
+
+        _assertNothingHappened();
+    }
+
+    function test_RevertWhen_TheNftIsAboveTheNumbersOfTheBid() public {
+        _sellAndApprove(alice, TOKEN);
+        _sellAndApprove(carol, TWIN);
+        _fundAndBidForNumbers(bob, 0, TOKEN);
+
+        vm.prank(carol);
+        vm.expectRevert(abi.encodeWithSelector(Mercado.TokenOutsideBid.selector, TWIN, uint256(0), TOKEN));
+        mercado.acceptBid(TWIN, bob, PRICE);
+        assertEq(prenda.ownerOf(TWIN), carol);
+
+        // The garment inside the numbers of the same bid takes it.
+        vm.prank(alice);
+        mercado.acceptBid(TOKEN, bob, PRICE);
+        assertEq(prenda.ownerOf(TOKEN), bob);
+    }
+
+    function test_BothEndsOfTheNumbersOfTheBidAreAccepted() public {
+        _sellAndApprove(alice, TOKEN);
+        _sellAndApprove(carol, TWIN);
+        _fundAndBidForNumbers(bob, TOKEN, TWIN);
+        _fundAndBidForNumbers(stranger, TOKEN, TWIN);
+
+        vm.prank(alice);
+        mercado.acceptBid(TOKEN, bob, PRICE);
+        vm.prank(carol);
+        mercado.acceptBid(TWIN, stranger, PRICE);
+
+        assertEq(prenda.ownerOf(TOKEN), bob);
+        assertEq(prenda.ownerOf(TWIN), stranger);
+    }
+
+    /// @dev What the second review of the bids found: whoever can create NFTs makes new ones with the fingerprint
+    /// of a design people bid for and sells them into every bid. A number is never used twice, so the bid for the
+    /// numbers that existed cannot be taken with a number that came later.
+    function test_RevertWhen_AnNftCreatedAfterTheBidIsSoldIntoIt() public {
+        _sellAndApprove(alice, TOKEN);
+        _sellAndApprove(alice, TWIN);
+        _fundAndBidForNumbers(bob, TOKEN, TWIN);
+        uint256 newcomer = 50;
+        _sellAndApprove(carol, newcomer);
+        assertEq(prenda.contentHashOf(newcomer), DESIGN);
+
+        vm.prank(carol);
+        vm.expectRevert(abi.encodeWithSelector(Mercado.TokenOutsideBid.selector, newcomer, TOKEN, TWIN));
+        mercado.acceptBid(newcomer, bob, PRICE);
+
+        assertEq(prenda.ownerOf(newcomer), carol);
+        assertEq(usdt.balanceOf(bob), PRICE);
+        assertEq(mercado.bidOf(DESIGN, bob).price, PRICE);
+    }
+
+    function testFuzz_BidIsTakenOnlyWithANumberItAccepts(uint256 first, uint256 last, uint256 tokenId) public {
+        tokenId = bound(tokenId, 1, type(uint64).max);
+        if (first > last) (first, last) = (last, first);
+        _sellAndApprove(alice, tokenId);
+        _fundAndBidForNumbers(bob, first, last);
+
+        bool accepted = tokenId >= first && tokenId <= last;
+        vm.prank(alice);
+        if (!accepted) vm.expectRevert(abi.encodeWithSelector(Mercado.TokenOutsideBid.selector, tokenId, first, last));
+        mercado.acceptBid(tokenId, bob, PRICE);
+
+        assertEq(prenda.ownerOf(tokenId), accepted ? bob : alice);
     }
 
     // ------------------------------------------------------------------------------------------------------------
@@ -712,6 +1075,54 @@ contract MercadoBidsTest is MercadoBidsSetup {
         vm.expectRevert(abi.encodeWithSelector(Mercado.NotListed.selector, TOKEN));
         mercado.buy(TOKEN, 2 * uint256(PRICE));
         assertEq(prenda.ownerOf(TOKEN), bob);
+    }
+
+    /// @dev The record of a listing can outlive its seller's hold on the NFT. Alice lists at 200, the NFT moves to
+    /// carol through another market, and carol takes bob's bid with it: the record alice left is gone with the
+    /// sale, so nothing is left for the day the NFT is back in alice's hands.
+    function test_AcceptBidRemovesTheListingAPreviousHolderLeftForThatNft() public {
+        OpenMarketMock otherMarket = new OpenMarketMock(prenda);
+        vm.prank(admin);
+        prenda.authorizeMarket(address(otherMarket));
+        _sellAndApprove(alice, TOKEN);
+        vm.startPrank(alice);
+        mercado.list(TOKEN, 2 * PRICE, uint48(start + MAX_DURATION));
+        prenda.setApprovalForAll(address(otherMarket), true);
+        vm.stopPrank();
+        otherMarket.move(alice, carol, TOKEN);
+        assertEq(mercado.listingOf(TOKEN).seller, alice, "the record is still there, though it cannot be taken");
+        _approveMercado(carol);
+        _fundAndBid(bob, PRICE);
+
+        vm.prank(carol);
+        mercado.acceptBid(TOKEN, bob, PRICE);
+
+        assertEq(prenda.ownerOf(TOKEN), bob);
+        assertEq(usdt.balanceOf(carol), PROCEEDS);
+        assertEq(mercado.listingOf(TOKEN).seller, address(0));
+        assertEq(mercado.listingOf(TOKEN).price, 0);
+        vm.prank(alice);
+        vm.expectRevert(abi.encodeWithSelector(Mercado.NotListed.selector, TOKEN));
+        mercado.cancel(TOKEN);
+    }
+
+    /// @dev Having the NFT listed changes nothing about which bids it can take: the ceiling of its storage is
+    /// compared with what the bid accepts all the same.
+    function test_RevertWhen_AListedNftWhoseStorageCanCostMoreIsSoldIntoTheBid() public {
+        _sellWithStorage(alice, TOKEN);
+        vm.prank(alice);
+        mercado.list(TOKEN, 2 * PRICE, uint48(start + MAX_DURATION));
+        _fundAndBidAccepting(bob, CEILING - 1);
+
+        vm.prank(alice);
+        vm.expectRevert(
+            abi.encodeWithSelector(Mercado.StorageCeilingAboveBid.selector, TOKEN, uint256(CEILING), CEILING - 1)
+        );
+        mercado.acceptBid(TOKEN, bob, PRICE);
+
+        assertEq(prenda.ownerOf(TOKEN), alice);
+        assertEq(mercado.listingOf(TOKEN).seller, alice, "the listing is still there");
+        assertEq(usdt.balanceOf(bob), PRICE);
     }
 
     function test_AcceptBidLeavesOtherBidsAndOtherListingsUntouched() public {
@@ -960,6 +1371,27 @@ contract MercadoBidsTest is MercadoBidsSetup {
         assertEq(usdt.balanceOf(bob), PRICE);
     }
 
+    /// @dev On a market that was disabled a bid is a note that buys nothing: it can still be made, changed and
+    /// withdrawn, and no holder can take it.
+    function test_BidsOnADisabledMarketCanBeMadeAndWithdrawnAndNeverTaken() public {
+        _sellAndApprove(alice, TOKEN);
+        vm.prank(admin);
+        prenda.disableMarket(address(mercado));
+
+        _fundAndBid(bob, PRICE);
+        _bid(bob, MIN_PRICE);
+        assertEq(mercado.bidOf(DESIGN, bob).price, MIN_PRICE);
+        vm.prank(alice);
+        vm.expectRevert(abi.encodeWithSelector(Mercado.MarketNotApproved.selector, TOKEN));
+        mercado.acceptBid(TOKEN, bob, MIN_PRICE);
+
+        vm.prank(bob);
+        mercado.cancelBid(DESIGN);
+        _assertNoBid(DESIGN, bob);
+        assertEq(prenda.ownerOf(TOKEN), alice);
+        assertEq(usdt.balanceOf(bob), PRICE);
+    }
+
     function test_BidsKeepWorkingAfterTransfersAreOpened() public {
         _sellAndApprove(alice, TOKEN);
         _fundAndBid(bob, PRICE);
@@ -1050,7 +1482,7 @@ contract MercadoBidsTest is MercadoBidsSetup {
         vm.prank(alice);
         otherPrenda.setApprovalForAll(address(otherMercado), true);
         vm.prank(bob);
-        otherMercado.bid(DESIGN, PRICE, uint48(start + MAX_DURATION), 0);
+        otherMercado.bid(DESIGN, PRICE, uint48(start + MAX_DURATION), 0, 0, type(uint256).max, 0);
 
         // Bob has neither the money nor an approval.
         vm.prank(alice);
@@ -1082,7 +1514,7 @@ contract MercadoBidsTest is MercadoBidsSetup {
         token.mint(bob, PRICE);
         vm.startPrank(bob);
         token.approve(address(otherMercado), PRICE);
-        otherMercado.bid(DESIGN, PRICE, uint48(start + MAX_DURATION), 0);
+        otherMercado.bid(DESIGN, PRICE, uint48(start + MAX_DURATION), 0, 0, type(uint256).max, 0);
         vm.stopPrank();
     }
 
@@ -1099,6 +1531,37 @@ contract MercadoBidsTest is MercadoBidsSetup {
         assertEq(token.balanceOf(brand), ROYALTY);
         assertEq(token.balanceOf(treasury), FEE);
         assertEq(otherPrenda.ownerOf(TOKEN), bob);
+    }
+
+    /// @dev A sale pays three accounts. If any one of them cannot receive the payment token, a bid sale stops with
+    /// nothing done, and the bid stays as it was.
+    function test_RevertWhen_AnyOfTheThreeAccountsABidSalePaysCannotReceive() public {
+        address[3] memory payees = [alice, brand, treasury];
+        for (uint256 i = 0; i < payees.length; i++) {
+            ReceiverBlocklistTokenMock token = new ReceiverBlocklistTokenMock();
+            (Prenda otherPrenda, OpenMinterMock otherMinter, Mercado otherMercado) = _deployWith(token);
+            otherMinter.mint(alice, TOKEN, Prenda.StorageTerms(0, 0, 0), DESIGN);
+            vm.prank(alice);
+            otherPrenda.setApprovalForAll(address(otherMercado), true);
+            token.mint(bob, PRICE);
+            vm.startPrank(bob);
+            token.approve(address(otherMercado), PRICE);
+            otherMercado.bid(DESIGN, PRICE, uint48(start + MAX_DURATION), 0, 0, type(uint256).max, 0);
+            vm.stopPrank();
+            token.setCannotReceive(payees[i], true);
+
+            vm.prank(alice);
+            vm.expectRevert(abi.encodeWithSelector(ReceiverBlocklistTokenMock.BlockedReceiver.selector, payees[i]));
+            otherMercado.acceptBid(TOKEN, bob, PRICE);
+
+            assertEq(otherPrenda.ownerOf(TOKEN), alice);
+            assertEq(token.balanceOf(bob), PRICE);
+            assertEq(token.balanceOf(alice), 0);
+            assertEq(token.balanceOf(brand), 0);
+            assertEq(token.balanceOf(treasury), 0);
+            assertEq(otherMercado.bidOf(DESIGN, bob).price, PRICE);
+            assertEq(otherMercado.bidCountOf(DESIGN), 1);
+        }
     }
 
     /// @dev The money of a bidder the issuer blocked cannot move: the bid is still recorded but buys nothing.
@@ -1216,13 +1679,32 @@ contract MercadoRoyaltyRecipientTest is MercadoBidsSetup {
         assertEq(mercado.pendingRoyaltyRecipient(), address(0));
     }
 
-    /// @dev Money sent to the market itself or to the NFT contract could never be taken out.
-    function test_RevertWhen_ProposingTheMarketOrTheNftContract() public {
+    /// @dev Money sent to the market itself, to the NFT contract or to the payment token could never be taken out.
+    /// @dev An account that was proposed and has not accepted yet decides nothing: it cannot point the proposal
+    /// at somebody else, nor withdraw it.
+    function test_RevertWhen_TheProposedAccountProposesBeforeAccepting() public {
+        vm.prank(brand);
+        mercado.proposeRoyaltyRecipient(newBrand);
+
+        vm.startPrank(newBrand);
+        vm.expectRevert(abi.encodeWithSelector(Mercado.NotRoyaltyRecipient.selector, newBrand));
+        mercado.proposeRoyaltyRecipient(stranger);
+        vm.expectRevert(abi.encodeWithSelector(Mercado.NotRoyaltyRecipient.selector, newBrand));
+        mercado.proposeRoyaltyRecipient(address(0));
+        vm.stopPrank();
+
+        assertEq(mercado.pendingRoyaltyRecipient(), newBrand);
+        assertEq(mercado.royaltyRecipient(), brand);
+    }
+
+    function test_RevertWhen_ProposingTheMarketTheNftContractOrThePaymentToken() public {
         vm.startPrank(brand);
         vm.expectRevert(abi.encodeWithSelector(Mercado.InvalidRoyaltyRecipient.selector, address(mercado)));
         mercado.proposeRoyaltyRecipient(address(mercado));
         vm.expectRevert(abi.encodeWithSelector(Mercado.InvalidRoyaltyRecipient.selector, address(prenda)));
         mercado.proposeRoyaltyRecipient(address(prenda));
+        vm.expectRevert(abi.encodeWithSelector(Mercado.InvalidRoyaltyRecipient.selector, address(usdt)));
+        mercado.proposeRoyaltyRecipient(address(usdt));
         vm.stopPrank();
 
         assertEq(mercado.pendingRoyaltyRecipient(), address(0));

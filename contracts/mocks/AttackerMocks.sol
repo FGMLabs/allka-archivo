@@ -425,12 +425,17 @@ contract BidderAttackerMock is ITransferHook {
     uint256 public targetTokenId;
     uint256 public listingPrice;
 
+    bytes32 public design;
+    uint80 public price;
+
     bool public hookRan;
     address public holderSeenInHook;
     bool public listingBought;
     bool public claimWorked;
     bool public listWorked;
+    bool public secondBidWorked;
     bool public secondSaleWorked;
+    bytes public secondSaleError;
 
     constructor(Prenda prenda_, Mercado mercado_, IERC20 token_) {
         prenda = prenda_;
@@ -441,19 +446,21 @@ contract BidderAttackerMock is ITransferHook {
     /// @dev Bids for `design` and gets ready to act at `phase_` of the payment (see ITransferHook) on the NFT
     /// it expects to be sold, whose seller listed it at `listingPrice_`.
     function bid(
-        bytes32 design,
-        uint80 price,
+        bytes32 design_,
+        uint80 price_,
         uint48 expiresAt,
         uint8 phase_,
         uint256 targetTokenId_,
         uint256 listingPrice_
     ) external {
+        design = design_;
+        price = price_;
         phase = phase_;
         targetTokenId = targetTokenId_;
         listingPrice = listingPrice_;
         prenda.setApprovalForAll(address(mercado), true);
         token.approve(address(mercado), type(uint256).max);
-        mercado.bid(design, price, expiresAt, 0);
+        mercado.bid(design_, price_, expiresAt, 0, 0, type(uint256).max, 0);
     }
 
     function onTokenHook(uint8 phase_) external {
@@ -470,9 +477,16 @@ contract BidderAttackerMock is ITransferHook {
         try mercado.list(targetTokenId, 10 * 10 ** 6, uint48(block.timestamp + 1 days)) {
             listWorked = true;
         } catch {}
-        // Sell the NFT it does not have yet into a bid of its own.
-        try mercado.acceptBid(targetTokenId, address(this), 10 * 10 ** 6) {
-            secondSaleWorked = true;
+        // Sell the NFT it does not hold yet into a bid of its own. The bid being paid is already used up, so it
+        // makes a new one first, at the same price and with the money for it: the only thing left in the way of
+        // that second sale is that the NFT is not the bidder's.
+        try mercado.bid(design, price, uint48(block.timestamp + 1 days), 0, 0, type(uint256).max, 0) {
+            secondBidWorked = true;
         } catch {}
+        try mercado.acceptBid(targetTokenId, address(this), price) {
+            secondSaleWorked = true;
+        } catch (bytes memory reason) {
+            secondSaleError = reason;
+        }
     }
 }

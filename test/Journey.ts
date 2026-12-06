@@ -162,7 +162,10 @@ describe("Version 1 journey", async function () {
   it("they resell an NFT between them: 95% to the seller, 3% to the brand and 2% to the treasury", async function () {
     const expiresAt = (await networkHelpers.time.latest()) + 7 * DAY;
     await prenda.write.setApprovalForAll([mercado.address, true], { account: alice.account });
+    assert.equal(await mercado.read.isListingLive([1n]), false);
     await mercado.write.list([1n, RESALE_PRICE, expiresAt], { account: alice.account });
+    // The site asks the market itself whether the listing can be taken.
+    assert.equal(await mercado.read.isListingLive([1n]), true);
 
     await fundAndApprove(bob, mercado.address, RESALE_PRICE);
     await viem.assertions.emitWithArgs(
@@ -173,6 +176,7 @@ describe("Version 1 journey", async function () {
     );
 
     assert.equal(await prenda.read.ownerOf([1n]), address.bob);
+    assert.equal(await mercado.read.isListingLive([1n]), false);
     assert.equal(await prenda.read.transferCountOf([1n]), 1);
     assert.equal(await usdt.read.balanceOf([address.alice]), usdt0(190));
     assert.equal(await usdt.read.balanceOf([address.brand]), usdt0(6));
@@ -391,20 +395,44 @@ describe("Version 1 journey", async function () {
     assert.equal(await prenda.read.contentHashOf([30n]), design);
     assert.equal(await prenda.read.contentHashOf([31n]), design);
 
-    // Bob wants one garment of that design, whichever it is, and offers 150 for it. Nothing moves yet: the money
-    // stays in his wallet, approved for the market.
+    // Bob wants one garment of that design, whichever it is of the two that exist (numbers 30 and 31) and with
+    // free storage, and offers 150 for it. Nothing moves yet: the money stays in his wallet, approved for the
+    // market.
     const expiresAt = (await networkHelpers.time.latest()) + 7 * DAY;
     const bobBefore = await usdt.read.balanceOf([address.bob]);
     await usdt.write.mint([usdt0(150)], { account: bob.account });
     await usdt.write.approve([mercado.address, usdt0(150)], { account: bob.account });
+    // He starts at 140 and raises to 150. A change names the price of the bid it changes: one that names another
+    // (here, none) is refused, which is what keeps a change that arrives late from becoming a second bid.
+    await mercado.write.bid([design, usdt0(140), expiresAt, 0n, 30n, 31n, 0n], { account: bob.account });
+    await viem.assertions.revertWithCustomErrorWithArgs(
+      mercado.write.bid([design, usdt0(150), expiresAt, 0n, 30n, 31n, 0n], { account: bob.account }),
+      mercado,
+      "BidNotAsExpected",
+      [design, usdt0(140), 0n],
+    );
     await viem.assertions.emitWithArgs(
-      mercado.write.bid([design, usdt0(150), expiresAt, 0n], { account: bob.account }),
+      mercado.write.bid([design, usdt0(150), expiresAt, 0n, 30n, 31n, usdt0(140)], { account: bob.account }),
       mercado,
       "BidPlaced",
-      [design, address.bob, usdt0(150), expiresAt, 0n],
+      [design, address.bob, usdt0(150), expiresAt, 0n, 30n, 31n],
     );
     assert.equal(await usdt.read.balanceOf([address.bob]), bobBefore + usdt0(150));
     assert.equal(await usdt.read.balanceOf([mercado.address]), 0n);
+
+    // The site reads the bids of the design from the market itself: bob's is there, with the money behind it.
+    assert.equal(await mercado.read.bidCountOf([design]), 1n);
+    assert.deepEqual(await mercado.read.bidsOf([design, 0n, 10n]), [
+      {
+        bidder: address.bob,
+        price: usdt0(150),
+        expiresAt,
+        maxStorageFee: 0n,
+        firstTokenId: 30n,
+        lastTokenId: 31n,
+        funded: true,
+      },
+    ]);
 
     // Nobody can sell somebody else's garment into the bid: not the bidder, not another holder of the design.
     await prenda.write.setApprovalForAll([mercado.address, true], { account: carol.account });
@@ -433,6 +461,7 @@ describe("Version 1 journey", async function () {
     assert.equal(await usdt.read.balanceOf([address.treasury]), treasuryBefore + usdt0(3));
     assert.equal(await usdt.read.balanceOf([address.bob]), bobBefore);
     assert.equal(await usdt.read.balanceOf([mercado.address]), 0n);
+    assert.deepEqual(await mercado.read.bidsOf([design, 0n, 10n]), []);
 
     // One bid buys one garment: alice, who holds the other one of the design, finds no bid left.
     await prenda.write.setApprovalForAll([mercado.address, true], { account: alice.account });
