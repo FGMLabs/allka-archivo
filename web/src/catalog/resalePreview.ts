@@ -1,6 +1,6 @@
 import { keccak256, toHex } from "viem";
 
-import type { DesignBook } from "@/lib/resale";
+import { numbersOf, type DesignBook } from "@/lib/resale";
 
 import { testCatalog, testDropTitle, type Design } from "./index";
 
@@ -28,18 +28,21 @@ export function previewBook(design: Design, role: PreviewRole, now: number): Des
   const [first, second, third] = design.tokenIds;
   // Half a day over, so that "ends in 12 d" does not turn into "11 d" a second after the page opens.
   const inDays = (days: number) => now + days * DAY + DAY / 2;
+  const numbers = numbersOf(design.tokenIds);
   const base = {
     minPrice: usd(1),
     storageCeiling: usd(3),
     paused: false,
     // As a holder, the visitor has the second garment of each design, not listed yet.
-    holdings: role === "holder" ? [{ tokenId: second, storageFee: 0n, approved: true }] : [],
+    holdings: role === "holder" ? [{ tokenId: second, storageFee: 0n, storageCeiling: usd(3), approved: true }] : [],
   };
   const offer = (name: string, dollars: number, days: number) => ({
     bidder: nobody(name),
     price: usd(dollars),
     expiresAt: inDays(days),
     maxStorageFee: usd(3),
+    firstTokenId: numbers.first,
+    lastTokenId: numbers.last,
     mine: false,
     ready: true,
   });

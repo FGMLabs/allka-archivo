@@ -10,6 +10,7 @@ import { prendaAbi } from "@/abi/prenda";
 import { testUsdt0Abi } from "@/abi/testUsdt0";
 import type { Design } from "@/catalog";
 import { MIN_GAS, network } from "@/config/network";
+import { useMyOffers } from "@/hooks/useMyOffers";
 import { useOperation } from "@/hooks/useOperation";
 import { formatPrice, formatUsd } from "@/lib/format";
 import { fill, useLanguage } from "@/lib/i18n";
@@ -18,6 +19,7 @@ import {
   cheapestFor,
   DURATIONS,
   MAX_DAYS,
+  numbersOf,
   parsePrice,
   splitOf,
   type Ask,
@@ -91,11 +93,16 @@ function Signed({ preview, children }: { preview: boolean; children: ReactNode }
 /**
  * The buyer's side of a payment: balance, gas, and the approval of the exact amount for the market. Its children
  * (the button that pays) show only once the wallet has the amount and approved it.
+ *
+ * The approval is one number for everything the wallet does on the market. An offer the wallet left open, in any
+ * design, can be taken again while that number covers it: before approving, the visitor is told about the offers
+ * this approval would bring back. `offerFor` is the design whose own offer is being made, which is not one of them.
  */
-function MoneyGate({ amount, children }: { amount: bigint; children: ReactNode }) {
+function MoneyGate({ amount, offerFor, children }: { amount: bigint; offerFor?: Design; children: ReactNode }) {
   const { t, language } = useLanguage();
   const { address } = useWallet();
   const approval = useOperation();
+  const openOffers = useMyOffers();
   const reads = useReadContracts({
     contracts: address
       ? ([
@@ -128,6 +135,11 @@ function MoneyGate({ amount, children }: { amount: bigint; children: ReactNode }
   const noGas = gas.data !== undefined && gas.data.value < MIN_GAS;
   const enough = balance !== undefined && balance >= amount;
   const approved = allowance !== undefined && allowance >= amount;
+  // Offers of other designs that today lack the approval and that this approval would cover. While the wallet's
+  // offers are not known there is no approving: the warning below is the only notice the visitor gets.
+  const revived = (openOffers ?? []).filter(
+    (offer) => offer.design.slug !== offerFor?.slug && offer.price <= amount && allowance !== undefined && allowance < offer.price,
+  );
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
@@ -155,10 +167,17 @@ function MoneyGate({ amount, children }: { amount: bigint; children: ReactNode }
       )}
       {enough && !approved && !approval.busy && (
         <>
+          {revived.length > 0 && (
+            <p className="notice" role="status" style={{ margin: 0 }}>
+              {fill(t("offersRevive"), {
+                offers: revived.map((offer) => `${formatPrice(offer.price, language)} (${offer.design.name})`).join(", "),
+              })}
+            </p>
+          )}
           <button
             type="button"
             className="btn btn-block"
-            disabled={noGas || allowance === undefined}
+            disabled={noGas || allowance === undefined || openOffers === undefined}
             onClick={async () => {
               await approval.run({
                 address: network.contracts.paymentToken,
@@ -386,12 +405,17 @@ export function OfferPanel({ design, book, preview, onChange }: PanelProps) {
   const offering = useOperation();
   const deadline = useDeadline();
   const [text, setText] = useState("");
-  const [days, setDays] = useState<number>(MAX_DAYS);
+  // An offer is a standing commitment: a week unless the visitor chooses longer.
+  const [days, setDays] = useState<number>(DURATIONS[0]);
   const [done, setDone] = useState(false);
 
   const price = parsePrice(text);
   const valid = price !== null && price >= book.minPrice;
   const cheapest = cheapestFor(book);
+  const numbers = numbersOf(design.tokenIds);
+  // With the list of the design full of offers that can be taken, a new one has to beat the lowest of them.
+  const toBeat = book.full?.beat;
+  const beaten = toBeat === undefined || (price !== null && price > toBeat);
 
   if (done) {
     return (
@@ -409,13 +433,21 @@ export function OfferPanel({ design, book, preview, onChange }: PanelProps) {
           {fill(t("betterBuy"), { price: formatUsd(cheapest.price, language) })}
         </span>
       )}
-      <span className="small soft">{t("offerNote")}</span>
-      {book.storageCeiling > 0n && (
-        <span className="small soft">{fill(t("offerStorage"), { max: formatUsd(book.storageCeiling, language) })}</span>
+      {valid && !beaten && toBeat !== undefined && (
+        <span className="small" role="alert">
+          {fill(t("offerListFull"), { price: formatUsd(toBeat, language) })}
+        </span>
       )}
-      {valid && (
+      <span className="small soft">{t("offerNote")}</span>
+      <span className="small soft">
+        {numbers.first === numbers.last
+          ? fill(t("offerNumber"), { first: String(numbers.first) })
+          : fill(t("offerNumbers"), { first: String(numbers.first), last: String(numbers.last) })}
+        {book.storageCeiling > 0n && ` ${fill(t("offerStorage"), { max: formatUsd(book.storageCeiling, language) })}`}
+      </span>
+      {valid && beaten && (
         <Signed preview={preview}>
-          <MoneyGate amount={price}>
+          <MoneyGate amount={price} offerFor={design}>
             {!offering.busy && offering.step !== "slow" && (
               <button
                 type="button"
@@ -425,7 +457,19 @@ export function OfferPanel({ design, book, preview, onChange }: PanelProps) {
                     address: network.contracts.mercado,
                     abi: marketAbi,
                     functionName: "bid",
-                    args: [design.contentHash, price, await deadline(days), book.storageCeiling],
+                    args: [
+                      design.contentHash,
+                      price,
+                      await deadline(days),
+                      // The offer accepts the garments of this design as they are today: these numbers, with
+                      // storage that can cost what the storage of this design can cost, and no more.
+                      book.storageCeiling,
+                      numbers.first,
+                      numbers.last,
+                      // The offer this one changes, as the page shows it: none, or the visitor's own. If it was
+                      // taken or changed in the meantime the market refuses, instead of adding a second offer.
+                      book.myOffer?.price ?? 0n,
+                    ],
                   });
                   if (placed) setDone(true);
                   onChange();
@@ -552,6 +596,40 @@ export function SellPanel({
         </PermissionGate>
       </Signed>
     </>
+  );
+}
+
+/**
+ * A small button for an offer that stopped showing because the wallet's approval went below its price, as happens
+ * after a purchase: it approves the price of the offer again.
+ */
+export function ApproveOfferButton({ amount, preview, onChange }: Pick<PanelProps, "preview" | "onChange"> & { amount: bigint }) {
+  const { t } = useLanguage();
+  const approval = useOperation();
+  return (
+    <span style={{ display: "inline-flex", flexDirection: "column", alignItems: "flex-end", gap: 6 }}>
+      <button
+        type="button"
+        className="btn mini"
+        disabled={preview || approval.busy}
+        onClick={async () => {
+          await approval.run({
+            address: network.contracts.paymentToken,
+            abi: testUsdt0Abi,
+            functionName: "approve",
+            args: [network.contracts.mercado, amount],
+          });
+          onChange();
+        }}
+      >
+        {approval.busy ? "…" : t("approve")}
+      </button>
+      {approval.error && (
+        <span className="small soft" role="alert">
+          {t(approval.error)}
+        </span>
+      )}
+    </span>
   );
 }
 

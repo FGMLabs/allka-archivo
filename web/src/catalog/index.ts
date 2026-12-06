@@ -124,6 +124,15 @@ const catalogs: Record<NetworkName, Catalog> = {
 
 export const catalog: Catalog = catalogs[network.name];
 
+// An offer to buy a design names its garments as a range of numbers, from the lowest to the highest. A design with
+// a gap in its numbers would make that range take in numbers that are not its own.
+for (const design of catalog.designs) {
+  const numbers = [...design.tokenIds].sort((a, b) => a - b);
+  if (numbers.some((tokenId, i) => i > 0 && tokenId !== numbers[i - 1] + 1)) {
+    throw new Error(`The garments of design "${design.slug}" must have consecutive numbers`);
+  }
+}
+
 export function garmentOf(tokenId: number): Garment | undefined {
   return catalog.garments[tokenId];
 }

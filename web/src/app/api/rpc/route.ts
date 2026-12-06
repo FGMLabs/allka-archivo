@@ -1,4 +1,5 @@
 import { network } from "@/config/network";
+import { RPC_MAX_BODY } from "@/lib/limits";
 import { allowedCall, type CallRules } from "@/lib/rpcRules";
 
 /**
@@ -37,7 +38,7 @@ const RULES: CallRules = {
 };
 
 const MAX_BATCH = 50;
-const MAX_BODY = 64 * 1024;
+const MAX_BODY = RPC_MAX_BODY;
 const UPSTREAM_TIMEOUT_MS = 10_000;
 /** Requests per visitor per minute; each request of a batch counts. A phone on a carrier network may share its IP. */
 const PER_MINUTE = 1200;

@@ -23,19 +23,25 @@ export interface Offer {
   bidder: Address;
   price: bigint;
   expiresAt: number;
-  /** The most storage fee the garment may owe for this offer to take it. */
+  /** The most the storage of the garment may ever cost for this offer to accept it: the ceiling of its rules. */
   maxStorageFee: bigint;
+  /** The numbers of garment the offer accepts, from the first to the last. */
+  firstTokenId: bigint;
+  lastTokenId: bigint;
   mine: boolean;
   /** Whether the bidder has the price and has approved the market to take it: only then can it be taken. */
   ready: boolean;
-  /** Why the visitor's own offer cannot be taken now. */
-  missing?: "balance" | "allowance";
+  /** Why the visitor's own offer cannot be taken now: its time ran out, or the wallet lacks the price or the approval. */
+  missing?: "time" | "balance" | "allowance";
 }
 
 /** A garment of the design that the visitor holds. */
 export interface Holding {
   tokenId: number;
+  /** Storage fee the garment owes now. */
   storageFee: bigint;
+  /** The most its storage can ever cost: the ceiling of its storage rules. */
+  storageCeiling: bigint;
   /** Whether the market already has the holder's permission to deliver this garment. */
   approved: boolean;
   ask?: Ask;
@@ -53,6 +59,12 @@ export interface DesignBook {
   minPrice: bigint;
   /** The most storage fee a garment of this design can ever owe. Zero if its storage is free. */
   storageCeiling: bigint;
+  /**
+   * Set when the design already has as many offers as the market keeps (100) and the visitor is not among them. A
+   * new offer then takes the place of one the market picks, and needs its money at that moment. If every offer of
+   * the list can be taken, the one that leaves is the lowest and the new one has to be higher than it: `beat`.
+   */
+  full?: { beat?: bigint };
   /** Purchases and resales are paused for a moment. */
   paused: boolean;
 }
@@ -100,7 +112,18 @@ export function cheapestFor(book: DesignBook): Ask | undefined {
   return book.asks.find((ask) => !ask.mine);
 }
 
-/** The best offer a holder can take now for this garment: the highest one that accepts its storage fee. */
+/** Whether an offer accepts a garment: its number, and the most its storage can ever cost. */
+export function accepts(offer: Offer, tokenId: number, storageCeiling: bigint): boolean {
+  const id = BigInt(tokenId);
+  return id >= offer.firstTokenId && id <= offer.lastTokenId && storageCeiling <= offer.maxStorageFee;
+}
+
+/** The best offer a holder can take now with this garment: the highest one that accepts it. */
 export function bestOfferFor(book: DesignBook, holding: Holding): Offer | undefined {
-  return book.offers.find((offer) => offer.maxStorageFee >= holding.storageFee);
+  return book.offers.find((offer) => accepts(offer, holding.tokenId, holding.storageCeiling));
+}
+
+/** The numbers an offer for a design names: from its lowest garment to its highest. */
+export function numbersOf(tokenIds: number[]): { first: bigint; last: bigint } {
+  return { first: BigInt(Math.min(...tokenIds)), last: BigInt(Math.max(...tokenIds)) };
 }

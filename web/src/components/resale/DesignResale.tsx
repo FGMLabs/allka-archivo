@@ -10,13 +10,17 @@ import { fill, useLanguage } from "@/lib/i18n";
 import { bestOfferFor, cheapestFor, timeLeft, type Ask, type DesignBook, type Holding, type Offer } from "@/lib/resale";
 
 import { GarmentIcon } from "../GarmentIcon";
-import { BuyPanel, ListPanel, OfferPanel, SellPanel, WithdrawButton } from "./ResalePanels";
+import { ApproveOfferButton, BuyPanel, ListPanel, OfferPanel, SellPanel, WithdrawButton } from "./ResalePanels";
 
+/**
+ * The form that is open, with the listing, the garment or the offer it is about as they were when it was opened:
+ * the form stays as it is while the page refreshes under it, and the contract has the last word when it is signed.
+ */
 type Open =
   | { kind: "buy"; ask: Ask }
   | { kind: "offer" }
-  | { kind: "list"; tokenId: number }
-  | { kind: "sell"; tokenId: number; offer: Offer }
+  | { kind: "list"; holding: Holding }
+  | { kind: "sell"; holding: Holding; offer: Offer }
   | null;
 
 /** One of the two prices of the design, as large as its length lets it be in half a phone's screen. */
@@ -59,12 +63,19 @@ export function DesignResaleView({
   // The holder's garment the two shortcuts act on: one that is not listed yet, if there is one.
   const holdings = book?.holdings ?? [];
   const spare = holdings.find((holding) => !holding.ask) ?? holdings[0];
-  // The garment an offer can be taken with right now, and that offer.
+  // The garment an offer can be taken with right now, and that offer: the highest offer any of the holder's
+  // garments can take and, among garments that can take it, one that is not listed.
   const sale = book
     ? holdings
         .map((holding) => ({ holding, offer: bestOfferFor(book, holding) }))
         .filter((pair): pair is { holding: Holding; offer: Offer } => pair.offer !== undefined)
-        .sort((a, b) => (a.offer.price < b.offer.price ? 1 : a.offer.price > b.offer.price ? -1 : 0))[0]
+        .sort((a, b) =>
+          a.offer.price !== b.offer.price
+            ? a.offer.price < b.offer.price
+              ? 1
+              : -1
+            : Number(Boolean(a.holding.ask)) - Number(Boolean(b.holding.ask)),
+        )[0]
     : undefined;
   const cheapest = book ? cheapestFor(book) : undefined;
   const lowest = book?.asks[0];
@@ -75,7 +86,6 @@ export function DesignResaleView({
   const stopped = book?.paused === true;
 
   const toggle = (next: Exclude<Open, null>) => setOpen(open?.kind === next.kind ? null : next);
-  const heldNow = open && (open.kind === "list" || open.kind === "sell") ? holdings.find((h) => h.tokenId === open.tokenId) : undefined;
 
   return (
     <div>
@@ -108,6 +118,12 @@ export function DesignResaleView({
           </p>
         ) : (
           <>
+            {isError && (
+              // What is on the page was read a moment ago and could not be read again just now.
+              <p className="small soft" role="status" style={{ margin: 0 }}>
+                {t("readError")}
+              </p>
+            )}
             {stopped && (
               <p className="notice notice-strong" style={{ margin: 0 }}>
                 {t("resalePaused")}
@@ -142,7 +158,7 @@ export function DesignResaleView({
                   className="btn btn-block"
                   disabled={!sale || stopped}
                   aria-pressed={open?.kind === "sell"}
-                  onClick={() => sale && toggle({ kind: "sell", tokenId: sale.holding.tokenId, offer: sale.offer })}
+                  onClick={() => sale && toggle({ kind: "sell", holding: sale.holding, offer: sale.offer })}
                 >
                   {t("sellNow")}
                 </button>
@@ -164,7 +180,7 @@ export function DesignResaleView({
                 className="btn btn-ghost"
                 disabled={!spare || stopped}
                 aria-pressed={open?.kind === "list"}
-                onClick={() => spare && toggle({ kind: "list", tokenId: spare.tokenId })}
+                onClick={() => spare && toggle({ kind: "list", holding: spare })}
               >
                 {t("listMine")}
               </button>
@@ -179,11 +195,17 @@ export function DesignResaleView({
               <div className="panel">
                 {open.kind === "buy" && <BuyPanel key={open.ask.tokenId} ask={open.ask} preview={preview} onChange={onChange} />}
                 {open.kind === "offer" && <OfferPanel design={design} book={book} preview={preview} onChange={onChange} />}
-                {open.kind === "list" && heldNow && (
-                  <ListPanel key={open.tokenId} book={book} holding={heldNow} preview={preview} onChange={onChange} />
+                {open.kind === "list" && (
+                  <ListPanel key={open.holding.tokenId} book={book} holding={open.holding} preview={preview} onChange={onChange} />
                 )}
-                {open.kind === "sell" && heldNow && (
-                  <SellPanel key={open.tokenId} holding={heldNow} offer={open.offer} preview={preview} onChange={onChange} />
+                {open.kind === "sell" && (
+                  <SellPanel
+                    key={open.holding.tokenId}
+                    holding={open.holding}
+                    offer={open.offer}
+                    preview={preview}
+                    onChange={onChange}
+                  />
                 )}
                 <button type="button" className="as-link small" style={{ alignSelf: "flex-start" }} onClick={() => setOpen(null)}>
                   {t("close")}
@@ -226,7 +248,7 @@ export function DesignResaleView({
                         type="button"
                         className="btn btn-ghost mini"
                         disabled={stopped}
-                        onClick={() => setOpen({ kind: "list", tokenId: holding.tokenId })}
+                        onClick={() => setOpen({ kind: "list", holding })}
                       >
                         {holding.ask ? t("change") : t("publish")}
                       </button>
@@ -249,13 +271,25 @@ export function DesignResaleView({
                       {usd(mine.price)} · {until(mine.expiresAt)}
                     </span>
                     <span className="small muted">
-                      {mine.ready ? t("offerActive") : mine.missing === "balance" ? t("offerNoBalance") : t("offerNoAllowance")}
+                      {mine.ready
+                        ? t("offerActive")
+                        : mine.missing === "time"
+                          ? t("offerExpired")
+                          : mine.missing === "balance"
+                            ? t("offerNoBalance")
+                            : mine.missing === "allowance"
+                              ? t("offerNoAllowance")
+                              : "…"}
                     </span>
                   </span>
                   <span style={{ display: "flex", gap: 6, flexShrink: 0 }}>
-                    <button type="button" className="btn btn-ghost mini" disabled={stopped} onClick={() => setOpen({ kind: "offer" })}>
-                      {t("change")}
-                    </button>
+                    {mine.missing === "allowance" ? (
+                      <ApproveOfferButton amount={mine.price} preview={preview} onChange={onChange} />
+                    ) : (
+                      <button type="button" className="btn btn-ghost mini" disabled={stopped} onClick={() => setOpen({ kind: "offer" })}>
+                        {t("change")}
+                      </button>
+                    )}
                     <WithdrawButton target={{ design }} preview={preview} onChange={onChange} />
                   </span>
                 </div>

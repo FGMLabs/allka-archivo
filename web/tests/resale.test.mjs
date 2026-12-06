@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { bestOfferFor, cheapestFor, parsePrice, splitOf, timeLeft } from "../src/lib/resale.ts";
+import { accepts, bestOfferFor, cheapestFor, numbersOf, parsePrice, splitOf, timeLeft } from "../src/lib/resale.ts";
 
 const usd = (dollars) => BigInt(Math.round(dollars * 100)) * 10_000n;
 
@@ -42,8 +42,18 @@ test("the time left is told in days, hours or minutes, rounded down", () => {
   assert.equal(timeLeft(100, 500), "0 min");
 });
 
-const offer = (price, maxStorageFee) => ({ bidder: "0x0000000000000000000000000000000000000001", price, expiresAt: 0, maxStorageFee, mine: false, ready: true });
+const offer = (price, maxStorageFee, first = 0n, last = 2n ** 256n - 1n) => ({
+  bidder: "0x0000000000000000000000000000000000000001",
+  price,
+  expiresAt: 0,
+  maxStorageFee,
+  firstTokenId: first,
+  lastTokenId: last,
+  mine: false,
+  ready: true,
+});
 const book = (asks, offers) => ({ asks, offers, holdings: [], minPrice: usd(1), storageCeiling: usd(3), paused: false });
+const holding = (tokenId, storageCeiling) => ({ tokenId, storageFee: 0n, storageCeiling, approved: true });
 
 test("buy now takes the cheapest listing that is not the visitor's own", () => {
   const mine = { tokenId: 1, price: usd(90), expiresAt: 0, storageFee: 0n, mine: true };
@@ -53,11 +63,27 @@ test("buy now takes the cheapest listing that is not the visitor's own", () => {
   assert.equal(cheapestFor(book([], [])), undefined);
 });
 
-test("sell now takes the highest offer that accepts the storage fee the garment owes", () => {
+test("an offer accepts a garment by its number and by the most its storage can ever cost", () => {
+  const narrow = offer(usd(95), usd(3), 201n, 203n);
+  assert.equal(accepts(narrow, 201, usd(3)), true);
+  assert.equal(accepts(narrow, 203, 0n), true);
+  assert.equal(accepts(narrow, 200, usd(3)), false);
+  assert.equal(accepts(narrow, 204, usd(3)), false);
+  assert.equal(accepts(narrow, 202, usd(3) + 1n), false);
+});
+
+test("sell now takes the highest offer that accepts the garment", () => {
   const high = offer(usd(95), 0n);
   const low = offer(usd(80), usd(3));
-  const offers = book([], [high, low]);
-  assert.equal(bestOfferFor(offers, { tokenId: 1, storageFee: 0n, approved: true }), high);
-  assert.equal(bestOfferFor(offers, { tokenId: 1, storageFee: usd(1), approved: true }), low);
-  assert.equal(bestOfferFor(offers, { tokenId: 1, storageFee: usd(4), approved: true }), undefined);
+  const forOthers = offer(usd(120), usd(3), 500n, 600n);
+  const offers = book([], [forOthers, high, low]);
+  assert.equal(bestOfferFor(offers, holding(1, 0n)), high);
+  assert.equal(bestOfferFor(offers, holding(1, usd(1))), low);
+  assert.equal(bestOfferFor(offers, holding(1, usd(4))), undefined);
+  assert.equal(bestOfferFor(offers, holding(550, usd(3))), forOthers);
+});
+
+test("an offer for a design names its garments from the lowest number to the highest", () => {
+  assert.deepEqual(numbersOf([202, 201, 203]), { first: 201n, last: 203n });
+  assert.deepEqual(numbersOf([101]), { first: 101n, last: 101n });
 });

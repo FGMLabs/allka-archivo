@@ -44,6 +44,59 @@ export const mercadoAbi = [
     "type": "error"
   },
   {
+    "inputs": [
+      {
+        "internalType": "bytes32",
+        "name": "design",
+        "type": "bytes32"
+      },
+      {
+        "internalType": "uint80",
+        "name": "lowestPrice",
+        "type": "uint80"
+      }
+    ],
+    "name": "BidListFull",
+    "type": "error"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "bytes32",
+        "name": "design",
+        "type": "bytes32"
+      },
+      {
+        "internalType": "uint80",
+        "name": "currentPrice",
+        "type": "uint80"
+      },
+      {
+        "internalType": "uint80",
+        "name": "expectedPrice",
+        "type": "uint80"
+      }
+    ],
+    "name": "BidNotAsExpected",
+    "type": "error"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "bytes32",
+        "name": "design",
+        "type": "bytes32"
+      },
+      {
+        "internalType": "address",
+        "name": "bidder",
+        "type": "address"
+      }
+    ],
+    "name": "BidNotFunded",
+    "type": "error"
+  },
+  {
     "inputs": [],
     "name": "EmptyDesign",
     "type": "error"
@@ -73,6 +126,22 @@ export const mercadoAbi = [
       }
     ],
     "name": "InvalidRoyaltyRecipient",
+    "type": "error"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "firstTokenId",
+        "type": "uint256"
+      },
+      {
+        "internalType": "uint256",
+        "name": "lastTokenId",
+        "type": "uint256"
+      }
+    ],
+    "name": "InvalidTokenRange",
     "type": "error"
   },
   {
@@ -262,7 +331,7 @@ export const mercadoAbi = [
       },
       {
         "internalType": "uint256",
-        "name": "storageFee",
+        "name": "storageCeiling",
         "type": "uint256"
       },
       {
@@ -271,7 +340,28 @@ export const mercadoAbi = [
         "type": "uint80"
       }
     ],
-    "name": "StorageFeeAboveBid",
+    "name": "StorageCeilingAboveBid",
+    "type": "error"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "tokenId",
+        "type": "uint256"
+      },
+      {
+        "internalType": "uint256",
+        "name": "firstTokenId",
+        "type": "uint256"
+      },
+      {
+        "internalType": "uint256",
+        "name": "lastTokenId",
+        "type": "uint256"
+      }
+    ],
+    "name": "TokenOutsideBid",
     "type": "error"
   },
   {
@@ -325,9 +415,46 @@ export const mercadoAbi = [
         "internalType": "uint80",
         "name": "maxStorageFee",
         "type": "uint80"
+      },
+      {
+        "indexed": false,
+        "internalType": "uint256",
+        "name": "firstTokenId",
+        "type": "uint256"
+      },
+      {
+        "indexed": false,
+        "internalType": "uint256",
+        "name": "lastTokenId",
+        "type": "uint256"
       }
     ],
     "name": "BidPlaced",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      {
+        "indexed": true,
+        "internalType": "bytes32",
+        "name": "design",
+        "type": "bytes32"
+      },
+      {
+        "indexed": true,
+        "internalType": "address",
+        "name": "bidder",
+        "type": "address"
+      },
+      {
+        "indexed": true,
+        "internalType": "address",
+        "name": "newBidder",
+        "type": "address"
+      }
+    ],
+    "name": "BidReplaced",
     "type": "event"
   },
   {
@@ -476,6 +603,19 @@ export const mercadoAbi = [
   },
   {
     "inputs": [],
+    "name": "MAX_BIDS_PER_DESIGN",
+    "outputs": [
+      {
+        "internalType": "uint256",
+        "name": "",
+        "type": "uint256"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
     "name": "MAX_BID_DURATION",
     "outputs": [
       {
@@ -564,11 +704,45 @@ export const mercadoAbi = [
         "internalType": "uint80",
         "name": "maxStorageFee",
         "type": "uint80"
+      },
+      {
+        "internalType": "uint256",
+        "name": "firstTokenId",
+        "type": "uint256"
+      },
+      {
+        "internalType": "uint256",
+        "name": "lastTokenId",
+        "type": "uint256"
+      },
+      {
+        "internalType": "uint80",
+        "name": "currentPrice",
+        "type": "uint80"
       }
     ],
     "name": "bid",
     "outputs": [],
     "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "bytes32",
+        "name": "design",
+        "type": "bytes32"
+      }
+    ],
+    "name": "bidCountOf",
+    "outputs": [
+      {
+        "internalType": "uint256",
+        "name": "",
+        "type": "uint256"
+      }
+    ],
+    "stateMutability": "view",
     "type": "function"
   },
   {
@@ -602,11 +776,87 @@ export const mercadoAbi = [
             "internalType": "uint80",
             "name": "maxStorageFee",
             "type": "uint80"
+          },
+          {
+            "internalType": "uint256",
+            "name": "firstTokenId",
+            "type": "uint256"
+          },
+          {
+            "internalType": "uint256",
+            "name": "lastTokenId",
+            "type": "uint256"
           }
         ],
         "internalType": "struct Mercado.Bid",
         "name": "",
         "type": "tuple"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "bytes32",
+        "name": "design",
+        "type": "bytes32"
+      },
+      {
+        "internalType": "uint256",
+        "name": "start",
+        "type": "uint256"
+      },
+      {
+        "internalType": "uint256",
+        "name": "count",
+        "type": "uint256"
+      }
+    ],
+    "name": "bidsOf",
+    "outputs": [
+      {
+        "components": [
+          {
+            "internalType": "address",
+            "name": "bidder",
+            "type": "address"
+          },
+          {
+            "internalType": "uint80",
+            "name": "price",
+            "type": "uint80"
+          },
+          {
+            "internalType": "uint48",
+            "name": "expiresAt",
+            "type": "uint48"
+          },
+          {
+            "internalType": "uint80",
+            "name": "maxStorageFee",
+            "type": "uint80"
+          },
+          {
+            "internalType": "uint256",
+            "name": "firstTokenId",
+            "type": "uint256"
+          },
+          {
+            "internalType": "uint256",
+            "name": "lastTokenId",
+            "type": "uint256"
+          },
+          {
+            "internalType": "bool",
+            "name": "funded",
+            "type": "bool"
+          }
+        ],
+        "internalType": "struct Mercado.ListedBid[]",
+        "name": "page",
+        "type": "tuple[]"
       }
     ],
     "stateMutability": "view",
@@ -654,6 +904,25 @@ export const mercadoAbi = [
     "name": "cancelBid",
     "outputs": [],
     "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "tokenId",
+        "type": "uint256"
+      }
+    ],
+    "name": "isListingLive",
+    "outputs": [
+      {
+        "internalType": "bool",
+        "name": "",
+        "type": "bool"
+      }
+    ],
+    "stateMutability": "view",
     "type": "function"
   },
   {

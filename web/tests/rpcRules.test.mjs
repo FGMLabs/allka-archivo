@@ -55,6 +55,19 @@ test("one call to somebody else's contract is enough to refuse the whole batch",
   assert.equal(allowedCall(MULTICALL, batch([[SOMEBODY_ELSES, balanceOf], [PRENDA, ownerOf]]), rules), false);
 });
 
+test("a batch whose call points outside the batch is refused (the real Multicall3 would follow it to another contract)", () => {
+  // After the selector: where the list starts, how many calls it has, then where each call starts. The real contract
+  // follows a "negative" place too (independent review, 06/12/2026): pointing 0xa0 bytes back can make it call an
+  // address of the caller's choice hidden in the request. viem cannot read such a batch, so the relay refuses it.
+  const valid = batch([[PRENDA, ownerOf]]);
+  assert.equal(allowedCall(MULTICALL, valid, rules), true);
+  const placeOfFirstCall = 2 + 8 + 2 * 64;
+  const back = ((1n << 256n) - 0xa0n).toString(16);
+  const pointingBack = valid.slice(0, placeOfFirstCall) + back + valid.slice(placeOfFirstCall + 64);
+  assert.equal(pointingBack.length, valid.length);
+  assert.equal(allowedCall(MULTICALL, pointingBack, rules), false);
+});
+
 test("an empty batch, or something that is not a batch, is refused", () => {
   assert.equal(allowedCall(MULTICALL, batch([]), rules), false);
   assert.equal(allowedCall(MULTICALL, "0x", rules), false);
