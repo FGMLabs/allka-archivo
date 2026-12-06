@@ -6,8 +6,9 @@ import { network } from "hardhat";
 import { encodeAbiParameters, getAddress, keccak256, toHex, type Hex } from "viem";
 
 // The journey that defines when version 1 is done, on a simulated network: two people buy with USDT0, they resell
-// an NFT between them, one claims the garment, and a new drop is loaded without touching code. It ends with the
-// things that must not be possible and with a drop that is closed while it is open.
+// an NFT between them, one claims the garment, and a new drop is loaded without touching code. It goes on with the
+// things that must not be possible and with a drop that is closed while it is open, and it ends with a bid for a
+// design that the holder of one of its garments takes.
 
 const usdt0 = (amount: number) => BigInt(amount) * 10n ** 6n;
 
@@ -35,12 +36,13 @@ function fingerprintOf(tokenId: bigint): Hex {
 
 describe("Version 1 journey", async function () {
   const { viem, networkHelpers } = await network.create();
-  const [, admin, operator, treasury, alice, bob, carol] = await viem.getWalletClients();
+  const [, admin, operator, treasury, alice, bob, carol, brand] = await viem.getWalletClients();
 
   const address = {
     admin: getAddress(admin.account.address),
     operator: getAddress(operator.account.address),
     treasury: getAddress(treasury.account.address),
+    brand: getAddress(brand.account.address),
     alice: getAddress(alice.account.address),
     bob: getAddress(bob.account.address),
     carol: getAddress(carol.account.address),
@@ -63,7 +65,7 @@ describe("Version 1 journey", async function () {
     MIN_PRICE,
     MAX_STORAGE_FEE,
   ]);
-  const mercado = await viem.deployContract("Mercado", [prenda.address, MIN_PRICE]);
+  const mercado = await viem.deployContract("Mercado", [prenda.address, MIN_PRICE, address.brand]);
   await prenda.write.setMinter([venta.address, true], { account: admin.account });
   await prenda.write.authorizeMarket([mercado.address], { account: admin.account });
 
@@ -157,7 +159,7 @@ describe("Version 1 journey", async function () {
     assert.equal(await usdt.read.balanceOf([address.bob]), 0n);
   });
 
-  it("they resell an NFT between them: 98% to the seller and 2% to the treasury", async function () {
+  it("they resell an NFT between them: 95% to the seller, 3% to the brand and 2% to the treasury", async function () {
     const expiresAt = (await networkHelpers.time.latest()) + 7 * DAY;
     await prenda.write.setApprovalForAll([mercado.address, true], { account: alice.account });
     await mercado.write.list([1n, RESALE_PRICE, expiresAt], { account: alice.account });
@@ -167,12 +169,13 @@ describe("Version 1 journey", async function () {
       mercado.write.buy([1n, RESALE_PRICE], { account: bob.account }),
       mercado,
       "Sold",
-      [1n, address.alice, address.bob, RESALE_PRICE, usdt0(4)],
+      [1n, address.alice, address.bob, RESALE_PRICE, usdt0(6), usdt0(4), false],
     );
 
     assert.equal(await prenda.read.ownerOf([1n]), address.bob);
     assert.equal(await prenda.read.transferCountOf([1n]), 1);
-    assert.equal(await usdt.read.balanceOf([address.alice]), usdt0(196));
+    assert.equal(await usdt.read.balanceOf([address.alice]), usdt0(190));
+    assert.equal(await usdt.read.balanceOf([address.brand]), usdt0(6));
     assert.equal(await usdt.read.balanceOf([address.treasury]), 2n * PRICE + usdt0(4));
     assert.equal(await usdt.read.balanceOf([mercado.address]), 0n);
     assert.equal(await usdt.read.balanceOf([address.bob]), 0n);
@@ -361,5 +364,84 @@ describe("Version 1 journey", async function () {
     await networkHelpers.time.increaseTo(start);
     await venta.write.buy([10n, 3, usdt0(70), []], { account: alice.account });
     assert.equal(await prenda.read.ownerOf([10n]), address.alice);
+  });
+
+  it("somebody bids for a design and the holder of one of its garments takes the bid", async function () {
+    // A drop with two garments of one design: they are created with the same fingerprint.
+    const design = keccak256(toHex("data of the black hoodie"));
+    const start = await nextOpening();
+    await venta.write.createDrop(
+      [
+        start,
+        start,
+        `0x${"00".repeat(32)}`,
+        { freePeriod: 90 * DAY, feePerPeriod: 0n, maxFee: 0n },
+        [
+          { tokenId: 30n, price: usdt0(100), contentHash: design },
+          { tokenId: 31n, price: usdt0(100), contentHash: design },
+        ],
+      ],
+      { account: operator.account },
+    );
+    await networkHelpers.time.increaseTo(start);
+    await fundAndApprove(alice, venta.address, usdt0(100));
+    await venta.write.buy([30n, 4, usdt0(100), []], { account: alice.account });
+    await fundAndApprove(carol, venta.address, usdt0(100));
+    await venta.write.buy([31n, 4, usdt0(100), []], { account: carol.account });
+    assert.equal(await prenda.read.contentHashOf([30n]), design);
+    assert.equal(await prenda.read.contentHashOf([31n]), design);
+
+    // Bob wants one garment of that design, whichever it is, and offers 150 for it. Nothing moves yet: the money
+    // stays in his wallet, approved for the market.
+    const expiresAt = (await networkHelpers.time.latest()) + 7 * DAY;
+    const bobBefore = await usdt.read.balanceOf([address.bob]);
+    await usdt.write.mint([usdt0(150)], { account: bob.account });
+    await usdt.write.approve([mercado.address, usdt0(150)], { account: bob.account });
+    await viem.assertions.emitWithArgs(
+      mercado.write.bid([design, usdt0(150), expiresAt, 0n], { account: bob.account }),
+      mercado,
+      "BidPlaced",
+      [design, address.bob, usdt0(150), expiresAt, 0n],
+    );
+    assert.equal(await usdt.read.balanceOf([address.bob]), bobBefore + usdt0(150));
+    assert.equal(await usdt.read.balanceOf([mercado.address]), 0n);
+
+    // Nobody can sell somebody else's garment into the bid: not the bidder, not another holder of the design.
+    await prenda.write.setApprovalForAll([mercado.address, true], { account: carol.account });
+    for (const intruder of [bob, alice]) {
+      await viem.assertions.revertWithCustomErrorWithArgs(
+        mercado.write.acceptBid([31n, address.bob, usdt0(150)], { account: intruder.account }),
+        mercado,
+        "NotHolder",
+        [31n, getAddress(intruder.account.address)],
+      );
+    }
+
+    // Carol takes the bid with her garment: 142.50 for her, 4.50 for the brand and 3 for the treasury.
+    const carolBefore = await usdt.read.balanceOf([address.carol]);
+    const brandBefore = await usdt.read.balanceOf([address.brand]);
+    const treasuryBefore = await usdt.read.balanceOf([address.treasury]);
+    await viem.assertions.emitWithArgs(
+      mercado.write.acceptBid([31n, address.bob, usdt0(150)], { account: carol.account }),
+      mercado,
+      "Sold",
+      [31n, address.carol, address.bob, usdt0(150), 4_500_000n, usdt0(3), true],
+    );
+    assert.equal(await prenda.read.ownerOf([31n]), address.bob);
+    assert.equal(await usdt.read.balanceOf([address.carol]), carolBefore + 142_500_000n);
+    assert.equal(await usdt.read.balanceOf([address.brand]), brandBefore + 4_500_000n);
+    assert.equal(await usdt.read.balanceOf([address.treasury]), treasuryBefore + usdt0(3));
+    assert.equal(await usdt.read.balanceOf([address.bob]), bobBefore);
+    assert.equal(await usdt.read.balanceOf([mercado.address]), 0n);
+
+    // One bid buys one garment: alice, who holds the other one of the design, finds no bid left.
+    await prenda.write.setApprovalForAll([mercado.address, true], { account: alice.account });
+    await viem.assertions.revertWithCustomErrorWithArgs(
+      mercado.write.acceptBid([30n, address.bob, usdt0(150)], { account: alice.account }),
+      mercado,
+      "NoBid",
+      [design, address.bob],
+    );
+    assert.equal(await prenda.read.ownerOf([30n]), address.alice);
   });
 });

@@ -9,6 +9,8 @@ import {Mercado} from "./Mercado.sol";
 import {Prenda} from "./Prenda.sol";
 import {Venta} from "./Venta.sol";
 import {
+    BidderAttackerMock,
+    BidSellerAttackerMock,
     BuyerAttackerMock,
     CrossModuleAttackerMock,
     OperatorTreasuryAttackerMock,
@@ -34,7 +36,10 @@ contract ReentrancyTest is Test {
     uint80 internal constant MIN_PRICE = 10 * 10 ** 6;
     uint80 internal constant MAX_STORAGE = 100 * 10 ** 6;
     uint80 internal constant PRICE = 120 * 10 ** 6;
+    /// @dev Of a resale at PRICE: 3% to the brand, 2% to the treasury and the rest to the seller.
+    uint256 internal constant ROYALTY = (uint256(PRICE) * 3) / 100;
     uint256 internal constant FEE = (uint256(PRICE) * 2) / 100;
+    uint256 internal constant PROCEEDS = uint256(PRICE) - ROYALTY - FEE;
     uint48 internal constant MAX_DURATION = 30 days;
     uint256 internal constant TOKEN = 1;
     /// @dev Id of the first drop of a sale module.
@@ -42,6 +47,7 @@ contract ReentrancyTest is Test {
 
     address internal admin = makeAddr("admin");
     address internal treasury = makeAddr("treasury");
+    address internal brand = makeAddr("brand");
     address internal operator = makeAddr("operator");
     address internal alice = makeAddr("alice");
     address internal bob = makeAddr("bob");
@@ -61,7 +67,7 @@ contract ReentrancyTest is Test {
         s.token = new HookTokenMock();
         s.prenda = new Prenda("Allka Archivo", "ALLKA", s.token, treasury, admin, "https://example.test/nft/");
         s.venta = new Venta(s.prenda, operator, DELAY, MIN_PRICE, MAX_STORAGE);
-        s.mercado = new Mercado(s.prenda, MIN_PRICE);
+        s.mercado = new Mercado(s.prenda, MIN_PRICE, brand);
         s.otherMarket = new OpenMarketMock(s.prenda);
         s.minter = new OpenMinterMock(s.prenda);
         vm.startPrank(admin);
@@ -117,6 +123,7 @@ contract ReentrancyTest is Test {
         assertEq(s.prenda.transferCountOf(TOKEN), 0);
         assertEq(s.token.balanceOf(bob), PRICE, "the buyer kept the money");
         assertEq(s.token.balanceOf(address(seller)), 0, "the seller got nothing");
+        assertEq(s.token.balanceOf(brand), 0);
         assertEq(s.token.balanceOf(treasury), 0);
         assertEq(s.mercado.listingOf(TOKEN).seller, address(seller), "the offer is still recorded");
     }
@@ -182,7 +189,8 @@ contract ReentrancyTest is Test {
             assertEq(s.prenda.ownerOf(TOKEN), bob);
             assertEq(s.prenda.transferCountOf(TOKEN), 3);
             assertEq(s.token.balanceOf(bob), 0);
-            assertEq(s.token.balanceOf(address(seller)), uint256(PRICE) - FEE);
+            assertEq(s.token.balanceOf(address(seller)), PROCEEDS);
+            assertEq(s.token.balanceOf(brand), ROYALTY);
             assertEq(s.token.balanceOf(treasury), FEE);
             assertEq(s.token.balanceOf(address(s.mercado)), 0);
         }
@@ -199,9 +207,9 @@ contract ReentrancyTest is Test {
 
             assertTrue(seller.actionWorked());
             assertEq(seller.holderSeenInHook(), address(seller), "money first: the NFT had not moved yet");
-            assertEq(seller.balanceSeenInHook(), phase == 2 ? 0 : uint256(PRICE) - FEE);
+            assertEq(seller.balanceSeenInHook(), phase == 2 ? 0 : PROCEEDS);
             assertEq(s.prenda.ownerOf(TOKEN), bob);
-            assertEq(s.token.balanceOf(address(seller)), uint256(PRICE) - FEE);
+            assertEq(s.token.balanceOf(address(seller)), PROCEEDS);
 
             // The offer left behind cannot take bob's NFT, even though bob approves the market.
             vm.prank(bob);
@@ -228,7 +236,165 @@ contract ReentrancyTest is Test {
         assertFalse(seller.actionWorked());
         assertEq(bytes4(seller.actionError()), Mercado.NotListed.selector);
         assertEq(s.prenda.ownerOf(TOKEN), bob);
-        assertEq(s.token.balanceOf(address(seller)), uint256(PRICE) - FEE);
+        assertEq(s.token.balanceOf(address(seller)), PROCEEDS);
+    }
+
+    // ------------------------------------------------------------------------------------------------------------
+    // The seller of a bid acts while it is being paid
+    // ------------------------------------------------------------------------------------------------------------
+
+    bytes32 internal constant DESIGN = keccak256("design");
+
+    /// @dev A seller that is a contract holds the NFT; bob and carol each bid PRICE for its design and have the
+    /// money ready; the seller acts at `phase` of the payment of the bid it takes.
+    function _bidSellerSetup(
+        BidSellerAttackerMock.Action action,
+        uint8 phase
+    ) internal returns (System memory s, BidSellerAttackerMock seller) {
+        s = _deploy();
+        seller = new BidSellerAttackerMock(s.prenda, s.mercado);
+        s.minter.mint(address(seller), TOKEN, _noStorageFee(), DESIGN);
+        seller.prepare(TOKEN);
+        seller.arm(action, phase, carol, PRICE);
+        s.token.setHooked(address(seller), true);
+        address[2] memory bidders = [bob, carol];
+        for (uint256 i = 0; i < bidders.length; i++) {
+            s.token.mint(bidders[i], PRICE);
+            vm.startPrank(bidders[i]);
+            s.token.approve(address(s.mercado), PRICE);
+            s.mercado.bid(DESIGN, PRICE, uint48(block.timestamp + MAX_DURATION), 0);
+            // The worst case for the first bidder: the second one lets the market move what it gets.
+            s.prenda.setApprovalForAll(address(s.mercado), true);
+            vm.stopPrank();
+        }
+    }
+
+    function _assertNoBidWasTaken(System memory s, BidSellerAttackerMock seller) internal view {
+        assertEq(s.prenda.ownerOf(TOKEN), address(seller), "the NFT is still the seller's");
+        assertEq(s.prenda.transferCountOf(TOKEN), 0);
+        assertEq(s.token.balanceOf(bob), PRICE, "the first bidder kept the money");
+        assertEq(s.token.balanceOf(carol), PRICE, "the second bidder kept the money");
+        assertEq(s.token.balanceOf(address(seller)), 0, "the seller got nothing");
+        assertEq(s.token.balanceOf(brand), 0);
+        assertEq(s.token.balanceOf(treasury), 0);
+        assertEq(s.mercado.bidOf(DESIGN, bob).price, PRICE, "the first bid is still recorded");
+        assertEq(s.mercado.bidOf(DESIGN, carol).price, PRICE, "the second bid is still recorded");
+    }
+
+    /// @dev The seller takes a second bid with the same NFT while it is being paid for the first: it must not be
+    /// paid twice for one NFT. The second sale does go through inside the payment, the NFT goes to the second
+    /// bidder, and then the first sale cannot deliver and undoes everything, the second sale included.
+    function test_RevertWhen_TheSellerTakesASecondBidWithTheSameNftWhileBeingPaid() public {
+        for (uint8 phase = 2; phase <= 4; phase += 2) {
+            (System memory s, BidSellerAttackerMock seller) = _bidSellerSetup(
+                BidSellerAttackerMock.Action.TakeSecondBid,
+                phase
+            );
+
+            vm.expectRevert(
+                abi.encodeWithSelector(IERC721Errors.ERC721IncorrectOwner.selector, address(seller), TOKEN, carol)
+            );
+            seller.take(bob, PRICE);
+
+            _assertNoBidWasTaken(s, seller);
+        }
+    }
+
+    /// @dev The seller claims the garment, burning the NFT, while it is being paid for a bid: it must not end up
+    /// with the money and the garment.
+    function test_RevertWhen_TheSellerClaimsTheGarmentWhileBeingPaidForABid() public {
+        for (uint8 phase = 2; phase <= 4; phase += 2) {
+            (System memory s, BidSellerAttackerMock seller) = _bidSellerSetup(BidSellerAttackerMock.Action.Claim, phase);
+
+            vm.expectRevert(abi.encodeWithSelector(IERC721Errors.ERC721NonexistentToken.selector, TOKEN));
+            seller.take(bob, PRICE);
+
+            _assertNoBidWasTaken(s, seller);
+        }
+    }
+
+    function test_RevertWhen_TheSellerTakesTheApprovalBackWhileBeingPaidForABid() public {
+        for (uint8 phase = 2; phase <= 4; phase += 2) {
+            (System memory s, BidSellerAttackerMock seller) = _bidSellerSetup(
+                BidSellerAttackerMock.Action.Revoke,
+                phase
+            );
+
+            vm.expectRevert(
+                abi.encodeWithSelector(IERC721Errors.ERC721InsufficientApproval.selector, address(s.mercado), TOKEN)
+            );
+            seller.take(bob, PRICE);
+
+            _assertNoBidWasTaken(s, seller);
+        }
+    }
+
+    /// @dev The seller lists the NFT from inside the payment of the bid. The listing is recorded but can never be
+    /// taken: the NFT changes hands right after. The bidder pays once and gets the NFT.
+    function test_ListingMadeByTheSellerWhileBeingPaidForABidIsDead() public {
+        for (uint8 phase = 2; phase <= 4; phase += 2) {
+            (System memory s, BidSellerAttackerMock seller) = _bidSellerSetup(BidSellerAttackerMock.Action.List, phase);
+
+            seller.take(bob, PRICE);
+
+            assertTrue(seller.actionWorked());
+            assertEq(seller.holderSeenInHook(), address(seller), "money first: the NFT had not moved yet");
+            assertEq(s.prenda.ownerOf(TOKEN), bob);
+            assertEq(s.token.balanceOf(bob), 0);
+            assertEq(s.token.balanceOf(address(seller)), PROCEEDS);
+            assertEq(s.token.balanceOf(brand), ROYALTY);
+            assertEq(s.token.balanceOf(treasury), FEE);
+            assertEq(s.mercado.bidOf(DESIGN, bob).price, 0, "the bid was used up");
+            assertEq(s.mercado.bidOf(DESIGN, carol).price, PRICE, "the other bid was not touched");
+
+            // The listing left behind cannot take bob's NFT, even though bob approves the market.
+            assertEq(s.mercado.listingOf(TOKEN).seller, address(seller));
+            s.token.mint(alice, MIN_PRICE);
+            vm.startPrank(alice);
+            s.token.approve(address(s.mercado), MIN_PRICE);
+            vm.expectRevert(abi.encodeWithSelector(Mercado.ListingNoLongerValid.selector, TOKEN));
+            s.mercado.buy(TOKEN, MIN_PRICE);
+            vm.stopPrank();
+            assertEq(s.prenda.ownerOf(TOKEN), bob);
+        }
+    }
+
+    // ------------------------------------------------------------------------------------------------------------
+    // The bidder acts while it pays
+    // ------------------------------------------------------------------------------------------------------------
+
+    /// @dev A bid taken: money first, NFT second. Inside the payment the NFT is still the seller's, the listing
+    /// the seller had for it is already gone, and the bidder can do nothing with an NFT it does not hold yet.
+    function test_BidderGainsNothingFromInsideThePaymentOfItsBid() public {
+        for (uint8 phase = 1; phase <= 3; phase += 2) {
+            System memory s = _deploy();
+            s.minter.mint(alice, TOKEN, _noStorageFee(), DESIGN);
+            vm.startPrank(alice);
+            s.prenda.setApprovalForAll(address(s.mercado), true);
+            s.mercado.list(TOKEN, MIN_PRICE, uint48(block.timestamp + MAX_DURATION));
+            vm.stopPrank();
+            BidderAttackerMock bidder = new BidderAttackerMock(s.prenda, s.mercado, IERC20(address(s.token)));
+            bidder.bid(DESIGN, PRICE, uint48(block.timestamp + MAX_DURATION), phase, TOKEN, MIN_PRICE);
+            s.token.setHooked(address(bidder), true);
+            s.token.mint(address(bidder), 2 * uint256(PRICE));
+
+            vm.prank(alice);
+            s.mercado.acceptBid(TOKEN, address(bidder), PRICE);
+
+            assertTrue(bidder.hookRan());
+            assertEq(bidder.holderSeenInHook(), alice, "money first: the NFT had not moved yet");
+            assertFalse(bidder.listingBought());
+            assertFalse(bidder.claimWorked());
+            assertFalse(bidder.listWorked());
+            assertFalse(bidder.secondSaleWorked());
+            assertEq(s.prenda.ownerOf(TOKEN), address(bidder));
+            assertEq(s.prenda.transferCountOf(TOKEN), 1);
+            assertEq(s.token.balanceOf(alice), PROCEEDS);
+            assertEq(s.token.balanceOf(brand), ROYALTY);
+            assertEq(s.token.balanceOf(treasury), FEE);
+            assertEq(s.token.balanceOf(address(bidder)), PRICE);
+            assertEq(s.token.balanceOf(address(s.mercado)), 0);
+        }
     }
 
     // ------------------------------------------------------------------------------------------------------------
@@ -326,7 +492,8 @@ contract ReentrancyTest is Test {
             assertFalse(buyer.claimWorked());
             assertFalse(buyer.listWorked());
             assertEq(s.prenda.ownerOf(TOKEN), address(buyer));
-            assertEq(s.token.balanceOf(alice), uint256(PRICE) - FEE);
+            assertEq(s.token.balanceOf(alice), PROCEEDS);
+            assertEq(s.token.balanceOf(brand), ROYALTY);
             assertEq(s.token.balanceOf(treasury), FEE);
             assertEq(s.token.balanceOf(address(buyer)), PRICE);
             assertEq(s.token.balanceOf(address(s.mercado)), 0);

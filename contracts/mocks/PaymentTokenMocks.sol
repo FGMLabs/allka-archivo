@@ -41,6 +41,36 @@ contract BlocklistTokenMock is ERC20 {
     }
 }
 
+/**
+ * @notice Payment token whose issuer can stop an account from receiving. The model above lets a blocked account
+ * receive; other tokens do not. Used to show what happens to the market when one of the accounts it pays cannot be
+ * paid, and how the market gets out of it.
+ */
+contract ReceiverBlocklistTokenMock is ERC20 {
+    mapping(address account => bool) public cannotReceive;
+
+    error BlockedReceiver(address account);
+
+    constructor() ERC20("Receiver blocklist USDT0", "rUSDT0") {}
+
+    function decimals() public pure override returns (uint8) {
+        return 6;
+    }
+
+    function mint(address to, uint256 amount) external {
+        _mint(to, amount);
+    }
+
+    function setCannotReceive(address account, bool blocked) external {
+        cannotReceive[account] = blocked;
+    }
+
+    function transferFrom(address from, address to, uint256 value) public override returns (bool) {
+        if (cannotReceive[to]) revert BlockedReceiver(to);
+        return super.transferFrom(from, to, value);
+    }
+}
+
 interface IPaymentCallback {
     function onPayment() external;
 }

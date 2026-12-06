@@ -80,3 +80,43 @@ contract ReentrantMarketBuyerMock is IPaymentCallback {
         } catch {}
     }
 }
+
+/**
+ * @notice Bids for a design and, from inside the payment of its bid, tries to withdraw the bid it is paying for
+ * and makes a new one for the same design.
+ */
+contract ReentrantBidderMock is IPaymentCallback {
+    Mercado public immutable mercado;
+
+    bytes32 public design;
+    uint80 public price;
+
+    bool public callbackRan;
+    bool public withdrawalWorked;
+    bytes public withdrawalError;
+    bool public newBidWorked;
+
+    constructor(Mercado mercado_) {
+        mercado = mercado_;
+    }
+
+    function bid(IERC20 paymentToken, bytes32 design_, uint80 price_, uint48 expiresAt) external {
+        design = design_;
+        price = price_;
+        paymentToken.approve(address(mercado), 2 * uint256(price_));
+        mercado.bid(design_, price_, expiresAt, 0);
+    }
+
+    function onPayment() external {
+        if (callbackRan) return;
+        callbackRan = true;
+        try mercado.cancelBid(design) {
+            withdrawalWorked = true;
+        } catch (bytes memory reason) {
+            withdrawalError = reason;
+        }
+        try mercado.bid(design, price, uint48(block.timestamp + 1 days), 0) {
+            newBidWorked = true;
+        } catch {}
+    }
+}

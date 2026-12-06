@@ -10,14 +10,19 @@ import { buildModule } from "@nomicfoundation/hardhat-ignition/modules";
  * and on the local simulated network (31337), and it is the first thing this module deploys.
  *
  * Every value has a default made for testing from a phone: drops can open ten minutes after they are created
- * instead of 24 hours later. The treasury and the operator are the deploying account unless a parameters file
- * says otherwise.
+ * instead of 24 hours later. The treasury, the operator and the account of the brand (the one that receives 3% of
+ * every resale) are the deploying account unless a parameters file says otherwise.
+ *
+ * To put a new market next to contracts that are already deployed, use ReplaceMarket.ts instead: running this
+ * module again after the market contract changed is refused, because the market it deployed is no longer the one
+ * in the code.
  */
 export default buildModule("AllkaArchivoTestnet", (m) => {
   const deployer = m.getAccount(0);
 
   const treasury = m.getParameter("treasury", deployer);
   const operator = m.getParameter("operator", deployer);
+  const royaltyRecipient = m.getParameter("royaltyRecipient", deployer);
   const name = m.getParameter("name", "Allka Archivo (testnet)");
   const symbol = m.getParameter("symbol", "tALLKA");
   const baseURI = m.getParameter("baseURI", "");
@@ -31,7 +36,7 @@ export default buildModule("AllkaArchivoTestnet", (m) => {
   const usdt = m.contract("TestUSDT0");
   const prenda = m.contract("Prenda", [name, symbol, usdt, treasury, deployer, baseURI]);
   const venta = m.contract("Venta", [prenda, operator, openingDelay, minPrice, maxStorageFee]);
-  const mercado = m.contract("Mercado", [prenda, marketMinPrice]);
+  const mercado = m.contract("Mercado", [prenda, marketMinPrice, royaltyRecipient]);
 
   // The administration, which here is the deploying account, allows the sale module to create NFTs and the market
   // to move the NFTs their holders approve.
