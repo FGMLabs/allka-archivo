@@ -77,19 +77,6 @@ function Progress({ operation }: { operation: Operation }) {
   return null;
 }
 
-/** In the preview the forms can be looked at, but the step that is signed with the wallet is not there. */
-function Signed({ preview, children }: { preview: boolean; children: ReactNode }) {
-  const { t } = useLanguage();
-  if (preview) {
-    return (
-      <p className="notice" style={{ margin: 0 }}>
-        {t("previewBlocked")}
-      </p>
-    );
-  }
-  return <WalletGate>{children}</WalletGate>;
-}
-
 /**
  * The buyer's side of a payment: balance, gas, and the approval of the exact amount for the market. Its children
  * (the button that pays) show only once the wallet has the amount and approved it.
@@ -342,13 +329,12 @@ function useDeadline() {
 interface PanelProps {
   design: Design;
   book: DesignBook;
-  preview: boolean;
   /** Something changed on the network: read the design's resale again. */
   onChange: () => void;
 }
 
 /** Buy a listed garment: approve the exact price, then buy. The price the buyer saw is part of the purchase. */
-export function BuyPanel({ ask, preview, onChange }: Pick<PanelProps, "preview" | "onChange"> & { ask: Ask }) {
+export function BuyPanel({ ask, onChange }: Pick<PanelProps, "onChange"> & { ask: Ask }) {
   const { t, language } = useLanguage();
   const purchase = useOperation();
   const [done, setDone] = useState(false);
@@ -372,7 +358,7 @@ export function BuyPanel({ ask, preview, onChange }: Pick<PanelProps, "preview" 
       {ask.storageFee > 0n && (
         <span className="small soft">{fill(t("askStorage"), { fee: formatUsd(ask.storageFee, language) })}</span>
       )}
-      <Signed preview={preview}>
+      <WalletGate>
         <MoneyGate amount={ask.price}>
           {!purchase.busy && purchase.step !== "slow" && (
             <button
@@ -394,13 +380,13 @@ export function BuyPanel({ ask, preview, onChange }: Pick<PanelProps, "preview" 
           )}
           <Progress operation={purchase} />
         </MoneyGate>
-      </Signed>
+      </WalletGate>
     </>
   );
 }
 
 /** Leave an offer for the design: no money moves until a holder takes it. */
-export function OfferPanel({ design, book, preview, onChange }: PanelProps) {
+export function OfferPanel({ design, book, onChange }: PanelProps) {
   const { t, language } = useLanguage();
   const offering = useOperation();
   const deadline = useDeadline();
@@ -446,7 +432,7 @@ export function OfferPanel({ design, book, preview, onChange }: PanelProps) {
         {book.storageCeiling > 0n && ` ${fill(t("offerStorage"), { max: formatUsd(book.storageCeiling, language) })}`}
       </span>
       {valid && beaten && (
-        <Signed preview={preview}>
+        <WalletGate>
           <MoneyGate amount={price} offerFor={design}>
             {!offering.busy && offering.step !== "slow" && (
               <button
@@ -480,14 +466,14 @@ export function OfferPanel({ design, book, preview, onChange }: PanelProps) {
             )}
             <Progress operation={offering} />
           </MoneyGate>
-        </Signed>
+        </WalletGate>
       )}
     </>
   );
 }
 
 /** Put a garment on sale at a price, or change the price of one that is already on sale. */
-export function ListPanel({ book, preview, onChange, holding }: Omit<PanelProps, "design"> & { holding: Holding }) {
+export function ListPanel({ book, onChange, holding }: Omit<PanelProps, "design"> & { holding: Holding }) {
   const { t, language } = useLanguage();
   const listing = useOperation();
   const deadline = useDeadline();
@@ -517,7 +503,7 @@ export function ListPanel({ book, preview, onChange, holding }: Omit<PanelProps,
         </span>
       )}
       {valid && (
-        <Signed preview={preview}>
+        <WalletGate>
           <PermissionGate holding={holding} onGranted={onChange}>
             {!listing.busy && listing.step !== "slow" && (
               <button
@@ -539,7 +525,7 @@ export function ListPanel({ book, preview, onChange, holding }: Omit<PanelProps,
             )}
             <Progress operation={listing} />
           </PermissionGate>
-        </Signed>
+        </WalletGate>
       )}
     </>
   );
@@ -547,11 +533,10 @@ export function ListPanel({ book, preview, onChange, holding }: Omit<PanelProps,
 
 /** Sell a garment right now to the best offer that accepts it. The price the seller saw is part of the sale. */
 export function SellPanel({
-  preview,
   onChange,
   holding,
   offer,
-}: Pick<PanelProps, "preview" | "onChange"> & { holding: Holding; offer: Offer }) {
+}: Pick<PanelProps, "onChange"> & { holding: Holding; offer: Offer }) {
   const { t, language } = useLanguage();
   const sale = useOperation();
   const [done, setDone] = useState(false);
@@ -568,7 +553,7 @@ export function SellPanel({
       <span className="display small">{fill(t("sellPiece"), { tokenId: String(holding.tokenId) })}</span>
       <Split price={offer.price} />
       {holding.ask && <span className="small soft">{t("listingWithdrawn")}</span>}
-      <Signed preview={preview}>
+      <WalletGate>
         <PermissionGate holding={holding} onGranted={onChange}>
           {!sale.busy && sale.step !== "slow" && (
             <button
@@ -594,7 +579,7 @@ export function SellPanel({
           )}
           <Progress operation={sale} />
         </PermissionGate>
-      </Signed>
+      </WalletGate>
     </>
   );
 }
@@ -603,7 +588,7 @@ export function SellPanel({
  * A small button for an offer that stopped showing because the wallet's approval went below its price, as happens
  * after a purchase: it approves the price of the offer again.
  */
-export function ApproveOfferButton({ amount, preview, onChange }: Pick<PanelProps, "preview" | "onChange"> & { amount: bigint }) {
+export function ApproveOfferButton({ amount, onChange }: Pick<PanelProps, "onChange"> & { amount: bigint }) {
   const { t } = useLanguage();
   const approval = useOperation();
   return (
@@ -611,7 +596,7 @@ export function ApproveOfferButton({ amount, preview, onChange }: Pick<PanelProp
       <button
         type="button"
         className="btn mini"
-        disabled={preview || approval.busy}
+        disabled={approval.busy}
         onClick={async () => {
           await approval.run({
             address: network.contracts.paymentToken,
@@ -636,9 +621,8 @@ export function ApproveOfferButton({ amount, preview, onChange }: Pick<PanelProp
 /** A small button that withdraws the visitor's own listing or offer. */
 export function WithdrawButton({
   target,
-  preview,
   onChange,
-}: Pick<PanelProps, "preview" | "onChange"> & { target: { tokenId: number } | { design: Design } }) {
+}: Pick<PanelProps, "onChange"> & { target: { tokenId: number } | { design: Design } }) {
   const { t } = useLanguage();
   const withdrawal = useOperation();
   return (
@@ -646,7 +630,7 @@ export function WithdrawButton({
       <button
         type="button"
         className="btn btn-ghost mini"
-        disabled={preview || withdrawal.busy}
+        disabled={withdrawal.busy}
         onClick={async () => {
           if ("tokenId" in target) {
             await withdrawal.run({

@@ -11,7 +11,7 @@ Bitácora del proyecto: decisiones, avance y pendientes. Se lee al empezar cada 
   - Hecho: proyecto Hardhat 3, pruebas automáticas en cada cambio (CI), el token de prueba `TestUSDT0` y los tres contratos (`Prenda`, `Venta` y `Mercado`) con sus tests. Cuatro revisiones independientes: una de `Prenda`, otra de `Venta`, `Mercado` y los tres juntos, una tercera de lo que cambió después y una cuarta de las correcciones de la tercera. Ninguna encontró fallas críticas ni altas; lo que encontraron está corregido o anotado como límite conocido. También están escritas las decisiones que el dueño aprobó el 26/11/2026.
   - Desplegado en la testnet de Conflux eSpace el 28/11/2026, desde la computadora del dueño, con el código publicado en ConfluxScan y un drop de prueba cargado (ver abajo).
 - Fase 2 en curso (sitio), en la rama `fase-2/sitio`. Hay una primera versión que lee los contratos de la testnet: el drop, la página de cada prenda con la compra en USDT0 y "Mi archivo". Falta que el dueño la pruebe desde el celular (ver "Sitio (Fase 2)").
-- Reventa (Fase 3) adelantada a pedido del dueño. El 05/12/2026 eligió la opción A del consejo sobre el mercado de reventa (regalía para la marca y ofertas de compra por diseño, juntas en un Mercado nuevo) y pidió avanzar con el código y ver cómo quedaría en la página, sin esperar a aprobar la Fase 2. Se hizo en una rama aparte, `fase-3/reventa`, para no mezclarlo con la Fase 2, que sigue pendiente de su prueba. Hecho: el Mercado nuevo con sus tests y dos revisiones independientes (la quinta y la sexta), y la pantalla de reventa del sitio, que hoy se ve con datos de ejemplo. Falta: que el dueño despliegue el Mercado nuevo en la testnet y lo pruebe desde el celular (ver "Reventa (Fase 3)").
+- Reventa (Fase 3) adelantada a pedido del dueño. El 05/12/2026 eligió la opción A del consejo sobre el mercado de reventa (regalía para la marca y ofertas de compra por diseño, juntas en un Mercado nuevo) y pidió avanzar con el código y ver cómo quedaría en la página, sin esperar a aprobar la Fase 2. Se hizo en una rama aparte, `fase-3/reventa`, para no mezclarlo con la Fase 2, que sigue pendiente de su prueba. Hecho: el Mercado nuevo con sus tests y dos revisiones independientes (la quinta y la sexta), y la pantalla de reventa del sitio. El 06/12/2026 el dueño desplegó el Mercado nuevo en la testnet y cargó el drop de prueba 2, y la pantalla ya lee ese Mercado. Falta: que el dueño la pruebe desde el celular con dos billeteras (ver "Reventa (Fase 3)").
 - Hoja de ruta propuesta el 02/12/2026, a pedido del dueño: [docs/HOJA_DE_RUTA.md](docs/HOJA_DE_RUTA.md). Siete etapas: cerrar lo pendiente, ingreso con mail, reventa, reclamo y panel, pago con tarjeta, seguridad con auditoría y mainnet, y mundo virtual. El dueño respondió "ok" el 02/12/2026, justo después de pasar la Fase 1 a `main`. Se tomó como ok a la dirección propia y al orden propuesto, con el ingreso con mail antes que la reventa. El código de la etapa siguiente espera a que apruebe la Fase 2. El pull request #2 (el sitio) apunta ahora a `main`.
 
 ## Decisiones tomadas
@@ -529,7 +529,7 @@ Qué hay en el sitio:
 - Desde Mi archivo, REVENDER lleva a la página del diseño de esa pieza. Desde una prenda agotada, un enlace invita a mirar si alguien la revende.
 - Se muestra por diseño y no por pieza, porque el talle se elige al pedir la prenda.
 - Cómo cuida a quien la usa: precios en dólares enteros; solo precios que se pueden tomar ahora (publicaciones vigentes, ofertas con la plata detrás), sin "último precio"; ninguna dirección de billetera a la vista; el reparto 95 / 3 / 2 escrito antes de firmar; autorización por el monto exacto y permiso al Mercado sobre esa sola pieza; antes de cada firma le pregunta a la red si la operación saldría bien; el formulario de oferta dice qué piezas acepta y cuánto puede costar la guarda como máximo; antes de autorizar plata avisa si hay ofertas abiertas que esa autorización volvería a activar; y si la red no contesta, conserva lo que mostraba y lo avisa.
-- Hoy, en la testnet, se ve como VISTA PREVIA con datos de ejemplo, porque el Mercado de la testnet todavía es el anterior. Se puede recorrer todo y se frena antes del paso que se firma.
+- Desde el 06/12/2026 lee el Mercado nuevo de la testnet y muestra los dos drops de prueba. La vista previa con datos de ejemplo se borró.
 - Estas páginas no mandan eventos propios a Google Analytics.
 
 Cómo lee: todo se le pregunta al contrato `Mercado`, sin registros de eventos ni servidor propio. Como el nodo público contesta pocas preguntas (ver "Datos técnicos verificados"), cada página junta las suyas: medido en una red local con un contrato igual al Multicall3 de la testnet, la página de un diseño manda 6 pedidos por minuto, la portada de la reventa 9, y la página de un diseño con la billetera conectada y el formulario de oferta abierto, 21. La portada del sitio (Fase 2) manda 12.
@@ -540,12 +540,12 @@ Qué se probó, en el equipo técnico, con una red local y el sitio armado para 
 - El recorrido de compra de la Fase 2 (`ui_walkthrough.py`) sigue pasando en sus dos formas: 25 y 46 comprobaciones.
 - Con la medición prendida y la billetera conectada, las páginas de reventa no le entregan a Google ningún evento propio ni nada que nombre la billetera.
 - Pruebas automáticas del sitio: 36, en verde (entre ellas, qué preguntas deja pasar el relevo y el tamaño de los pedidos agrupados).
-- La vista previa armada para la testnet se construye bien y se revisó en capturas de pantalla de 390 px de ancho.
+- El sitio armado para la testnet, ya con el Mercado nuevo y el drop 2, se construye bien (06/12/2026). La vista previa con datos de ejemplo que hubo antes se revisó en capturas de pantalla de 390 px de ancho.
 - Los pasos del dueño, ensayados en una red local que se comporta como la testnet (ver [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md)).
 
 Qué no se probó:
 
-- Nada contra la testnet real: el Mercado nuevo no está desplegado. El despliegue, la publicación del código en el explorador y la pantalla leyendo la testnet se prueban cuando el dueño corra los pasos.
+- La pantalla leyendo la testnet real y comprando o revendiendo en ella: la prueba el dueño desde el celular. El despliegue y la publicación del código en el explorador ya se hicieron (ver "Despliegue en la testnet").
 - Con una billetera de verdad ni en un celular de verdad.
 - Con el USDT0 real.
 - Una lista llena (100 ofertas) desde el sitio. Está probada en el contrato; en el sitio solo se probó la cuenta de cuánto hay que superar.
@@ -554,15 +554,7 @@ Qué no se probó:
 
 Falla que apareció en estas pruebas y era de la Fase 2: el saldo en CFX de una billetera conectada (ver "Sitio (Fase 2)"). Y una del propio recorrido: los dos celulares de la prueba compartían dirección IP y, sin multicall, juntos pasaban el límite de pedidos por minuto del relevo; la página se quedaba sin leer sin decir nada. Ahora cada celular de la prueba tiene su dirección, y la página avisa cuando no puede leer.
 
-Pasos del dueño, desde su computadora con Windows (el detalle, comando por comando, está en [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md), "Cambiar el Mercado por el nuevo"):
-
-1. Traer el código de la rama `fase-3/reventa`.
-2. Desplegar el Mercado nuevo con `ReplaceMarket.ts`: lo publica, lo autoriza y apaga el anterior.
-3. Publicar el código en ConfluxScan.
-4. Cargar el segundo drop de prueba (dos diseños de tres prendas).
-5. Pasarle al equipo técnico la dirección del Mercado nuevo.
-
-Después, el equipo técnico: pone esa dirección en `web/src/config/network.ts` con `resale: true`, suma el segundo drop al catálogo de la testnet, borra los datos de ejemplo (`web/src/catalog/resalePreview.ts`), comprueba leyendo el contrato que el Mercado nuevo quedó autorizado y el anterior apagado, y arma una vista previa para que el dueño pruebe la reventa desde el celular con dos billeteras.
+Pasos del dueño: hechos el 06/12/2026 (ver "Despliegue en la testnet de Conflux eSpace", más abajo). El equipo técnico puso la dirección nueva en `web/src/config/network.ts`, sumó el segundo drop al catálogo de la testnet, borró la vista previa con datos de ejemplo, comprobó en ConfluxScan que el Mercado nuevo quedó autorizado y el anterior apagado, y armó una vista previa del sitio para que el dueño pruebe la reventa desde el celular, con dos billeteras.
 
 Decisiones pendientes del dueño sobre la reventa:
 
@@ -599,7 +591,19 @@ Código publicado en ConfluxScan con `npx hardhat ignition verify chain-71 --net
 
 Drop de prueba 1 cargado con `scripts/create-test-drop.ts`: prendas 101, 102 y 103 a 5 USDT0 de prueba cada una, abre el 28/11/2026 a las 16:17:25 de Buenos Aires (19:17:25 UTC). Transacción `0x62dd74f25512ff92af4f831ad23cf7ca0553f250b8b4fd0c2d01d12cfbef046f`. El script mostraba la hora en el formato regional de la computadora (salió "04:17:25" sin "p. m."); ahora la muestra en hora de Buenos Aires y en UTC.
 
-Mercado nuevo (reventa con regalía y ofertas de compra): todavía no está en la testnet. Lo despliega el dueño con los pasos de [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md), "Cambiar el Mercado por el nuevo". Cuando lo haga, acá se anota la dirección nueva y que la de arriba quedó apagada.
+### Mercado nuevo y drop de prueba 2 (06/12/2026)
+
+Lo hizo el dueño desde su computadora con Windows, con los pasos de [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md), "Cambiar el Mercado por el nuevo", y la misma cuenta de testnet (`0x9c794D65a3775eF20D9efEAD2eA280836625d939`). Código: la rama `fase-3/reventa` en el commit `ddba452`.
+
+| Contrato | Dirección |
+|---|---|
+| `Mercado` (nuevo: 95 / 3 / 2 y ofertas de compra por diseño) | [`0xd72223E4305057B26EBCc95a580B8672b7857DC7`](https://evmtestnet.confluxscan.org/address/0xd72223E4305057B26EBCc95a580B8672b7857DC7) |
+| `Mercado` del 28/11 | apagado (`0xeD6Db0aF1F92d437D0d4dD2080bC5f9c9FEEB7A0`, arriba) |
+
+- Ignition terminó con `successfully deployed` y los cuatro pasos: leer `Prenda`, publicar `Mercado`, `Prenda.authorizeMarket` y `Prenda.disableMarket`. La dirección se copió de la captura de pantalla del dueño.
+- Comprobado en la lista de transacciones de `Prenda` en ConfluxScan (API pública, 06/12/2026): `authorizeMarket` con la dirección nueva (transacción `0x1b33ddf83fde6bf4a70735e3628e4102c4d610b044f041075721dbc06f69cc93`) y, 11 segundos después, `disableMarket` con la del 28/11 (transacción `0x02da597ac2ecac97b665b0c21d8fb9ee604f01609bcea1dcb3840e7557603643`). Las dos salieron bien y las mandó la cuenta de testnet del dueño.
+- Código publicado en ConfluxScan con `npx hardhat ignition verify chain-71-mercado-2 --network confluxESpaceTestnet` ("Contract verified successfully", en la captura del dueño). Según ConfluxScan: compilador 0.8.38, optimizador con 200 pasadas, objetivo de EVM `osaka`; el contrato de prendas es `0xB547…B5BF`, el precio mínimo es 1 USDT0 de prueba y el 3% de la marca va a la cuenta de testnet del dueño. Qué cuenta recibe el 3% en mainnet sigue pendiente.
+- Drop de prueba 2 cargado con `scripts/create-test-drop.ts`: diseño A, prendas 201 a 203; diseño B, prendas 204 a 206; 5 USDT0 de prueba cada una. Abre el 06/12/2026 a las 21:45:36 de Buenos Aires (00:45:36 UTC del 07/12). Transacción `0x0e453ccce999a00b34dbdab2c06857875fa283375e2779311128f6afa5b7dcaa`.
 
 ## Próximos pasos
 
@@ -609,7 +613,7 @@ El orden completo está en [docs/HOJA_DE_RUTA.md](docs/HOJA_DE_RUTA.md). Lo inme
 2. Si el aviso sigue: el dueño manda el pedido de revisión por el chat de soporte de MetaMask.
    Los dos arreglos del 06/12/2026 (el saldo en CFX y la compra cancelada desde la billetera) ya están en el sitio público desde ese día, con el ok del dueño: su prueba se hace con el sitio corregido. Antes de aprobar la Fase 2, el dueño decide si Analytics sigue midiendo las compras.
 3. Con la Fase 2 aprobada: el dueño une el pull request #2 a `main` (botones **Ready for review**, **Merge pull request** y **Confirm merge**).
-4. Reventa: el dueño mira la vista previa de la rama `fase-3/reventa`, despliega el Mercado nuevo en la testnet y pasa la dirección (ver "Reventa (Fase 3)"). El equipo técnico conecta la pantalla y el dueño prueba la reventa desde el celular con dos billeteras. Con eso decide si aprueba la Fase 3.
+4. Reventa: el Mercado nuevo está en la testnet desde el 06/12/2026 y la pantalla ya lo lee. El dueño prueba la reventa desde el celular con dos billeteras, en la vista previa de la rama `fase-3/reventa`: una compra una pieza del drop 2, la publica o acepta una oferta de la otra, y las dos miran la plata y las piezas en Mi archivo.
 5. Después, la etapa siguiente de la hoja de ruta: el ingreso con mail. Antes de programar: cuenta del dueño en el proveedor y propuesta escrita de cómo se paga el gas.
 6. En paralelo, a cargo del dueño: consulta a Conflux y a Alchemy Pay por el pago con tarjeta, preguntas al abogado y al contador (ahora también las de la reventa), elegir el primer muñeco y juntar el catálogo del primer drop real.
 7. Antes de programar el pago con tarjeta: propuesta escrita del módulo de venta que compra a nombre del cliente, para que el dueño la apruebe.

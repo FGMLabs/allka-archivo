@@ -133,7 +133,6 @@ button { font: inherit; }
   .logo { font-size: 22px; }
 }
 .design-thumb { width: 112px; height: 112px; flex-shrink: 0; border: 1px solid #333; background: #1c1c1c; padding: 10px; }
-.preview-bar { border-bottom: 1px solid var(--line); padding: 12px 20px; display: flex; flex-direction: column; gap: 8px; background: #0d0d0d; }
 .tag { border: 1px solid var(--ink); padding: 1px 5px; font-size: 10px; font-weight: 600; white-space: nowrap; }
 .mini { padding: 8px 10px; font-size: 13px; }
 

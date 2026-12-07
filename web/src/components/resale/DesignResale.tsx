@@ -34,15 +34,13 @@ function Amount({ text }: { text: string }) {
 
 /**
  * The resale of one design: the lowest price asked and the best offer side by side, what the visitor can do about
- * each, and under them every listing and every offer. The same view shows what was read from the market contract
- * and the sample of the preview.
+ * each, and under them every listing and every offer, as read from the market contract.
  */
 export function DesignResaleView({
   design,
   dropTitle,
   book,
   isError,
-  preview,
   onChange,
 }: {
   design: Design;
@@ -50,7 +48,6 @@ export function DesignResaleView({
   /** Undefined while it is being read. */
   book: DesignBook | undefined;
   isError: boolean;
-  preview: boolean;
   onChange: () => void;
 }) {
   const { t, language } = useLanguage();
@@ -193,17 +190,17 @@ export function DesignResaleView({
 
             {open && (
               <div className="panel">
-                {open.kind === "buy" && <BuyPanel key={open.ask.tokenId} ask={open.ask} preview={preview} onChange={onChange} />}
-                {open.kind === "offer" && <OfferPanel design={design} book={book} preview={preview} onChange={onChange} />}
+                {open.kind === "buy" && <BuyPanel key={open.ask.tokenId} ask={open.ask} onChange={onChange} />}
+                {open.kind === "offer" && <OfferPanel design={design} book={book} onChange={onChange} />}
                 {open.kind === "list" && (
-                  <ListPanel key={open.holding.tokenId} book={book} holding={open.holding} preview={preview} onChange={onChange} />
+                  <ListPanel key={open.holding.tokenId} book={book} holding={open.holding} onChange={onChange} />
                 )}
                 {open.kind === "sell" && (
                   <SellPanel
                     key={open.holding.tokenId}
                     holding={open.holding}
                     offer={open.offer}
-                    preview={preview}
+                   
                     onChange={onChange}
                   />
                 )}
@@ -252,7 +249,7 @@ export function DesignResaleView({
                       >
                         {holding.ask ? t("change") : t("publish")}
                       </button>
-                      {holding.ask && <WithdrawButton target={{ tokenId: holding.tokenId }} preview={preview} onChange={onChange} />}
+                      {holding.ask && <WithdrawButton target={{ tokenId: holding.tokenId }} onChange={onChange} />}
                     </span>
                   </div>
                 ))}
@@ -284,13 +281,13 @@ export function DesignResaleView({
                   </span>
                   <span style={{ display: "flex", gap: 6, flexShrink: 0 }}>
                     {mine.missing === "allowance" ? (
-                      <ApproveOfferButton amount={mine.price} preview={preview} onChange={onChange} />
+                      <ApproveOfferButton amount={mine.price} onChange={onChange} />
                     ) : (
                       <button type="button" className="btn btn-ghost mini" disabled={stopped} onClick={() => setOpen({ kind: "offer" })}>
                         {t("change")}
                       </button>
                     )}
-                    <WithdrawButton target={{ design }} preview={preview} onChange={onChange} />
+                    <WithdrawButton target={{ design }} onChange={onChange} />
                   </span>
                 </div>
               </div>

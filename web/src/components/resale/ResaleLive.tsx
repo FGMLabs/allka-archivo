@@ -28,7 +28,6 @@ export function LiveDesignResale({ design }: { design: Design }) {
       dropTitle={dropTitleOf(design)}
       book={books.get(design.slug)}
       isError={isError}
-      preview={false}
       onChange={refetch}
     />
   );

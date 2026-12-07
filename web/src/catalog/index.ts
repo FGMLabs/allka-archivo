@@ -117,8 +117,9 @@ export function testCatalog(dropCount: number): Catalog {
 const localDrops = Number(process.env.NEXT_PUBLIC_LOCAL_DROPS ?? "1");
 
 const catalogs: Record<NetworkName, Catalog> = {
-  // Drop 1 was loaded on 28/11/2026 (garments 101 to 103).
-  testnet: testCatalog(1),
+  // Drop 1 was loaded on 28/11/2026 (garments 101 to 103) and drop 2 on 06/12/2026 (designs 2A and 2B, garments
+  // 201 to 206).
+  testnet: testCatalog(2),
   local: testCatalog(Number.isInteger(localDrops) && localDrops >= 1 && localDrops <= 20 ? localDrops : 1),
 };
 

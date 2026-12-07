@@ -147,13 +147,6 @@ const dictionary = {
     resale: "REVENTA",
     resaleIntro:
       "Piezas del archivo que venden sus dueños. Comprás una ya publicada o dejás tu oferta y esperás a que un dueño la acepte.",
-    previewBanner: "VISTA PREVIA · datos de ejemplo",
-    previewNote: "Así se va a ver la reventa. Los precios de esta página son un ejemplo y todavía no se puede operar.",
-    previewBlocked:
-      "Vista previa: en este paso se firma con la billetera. Se habilita cuando el mercado nuevo esté en la red de prueba.",
-    viewAs: "VER COMO",
-    viewVisitor: "VISITANTE",
-    viewHolder: "DUEÑO DE UNA PIEZA",
     lowestAsk: "MENOR PRECIO PEDIDO",
     bestOffer: "MEJOR OFERTA",
     noAsk: "Nadie la publicó todavía.",
@@ -387,13 +380,6 @@ const dictionary = {
     resale: "RESALE",
     resaleIntro:
       "Pieces of the archive sold by their owners. Buy one that is already listed, or leave an offer and wait for an owner to take it.",
-    previewBanner: "PREVIEW · sample data",
-    previewNote: "This is how the resale will look. The prices on this page are a sample and nothing can be traded yet.",
-    previewBlocked:
-      "Preview: this is the step signed with the wallet. It opens once the new market is on the test network.",
-    viewAs: "VIEW AS",
-    viewVisitor: "VISITOR",
-    viewHolder: "OWNER OF A PIECE",
     lowestAsk: "LOWEST ASKING PRICE",
     bestOffer: "BEST OFFER",
     noAsk: "Nobody listed it yet.",

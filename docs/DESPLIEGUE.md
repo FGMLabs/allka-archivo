@@ -173,6 +173,8 @@ Comprar desde el explorador es posible pero incómodo: hay que fabricar USDT0 de
 
 ## Cambiar el Mercado por el nuevo (reventa con regalía y ofertas de compra)
 
+Hecho el 06/12/2026: el Mercado nuevo de la testnet es `0xd72223E4305057B26EBCc95a580B8672b7857DC7` (ver `ESTADO.md`). No hace falta correr estos pasos otra vez; quedan como guía para un cambio futuro, que necesita su propio `--deployment-id` y su propio archivo de parámetros.
+
 Esto es para la testnet ya desplegada el 28/11/2026. Pone un Mercado nuevo al lado del contrato de las prendas y apaga el anterior. Los demás contratos no se tocan y las prendas ya compradas siguen igual.
 
 Qué cambia con el Mercado nuevo: cada reventa reparte 95% al vendedor, 3% a la marca y 2% a FGM, y se pueden dejar ofertas de compra por un diseño. En la testnet, la cuenta de la marca es la misma cuenta de prueba que desplegó.
