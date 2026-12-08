@@ -42,7 +42,7 @@ button { font: inherit; }
 .header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 20px; border-bottom: 1px solid var(--line); }
 .logo { font-family: var(--display); font-weight: 900; font-stretch: 62%; font-size: 26px; line-height: 0.85; text-transform: uppercase; text-decoration: none; }
 .nav { display: flex; align-items: center; gap: 14px; }
-.lang { background: none; border: none; color: var(--ink-3); font-size: 12px; cursor: pointer; padding: 8px 0; min-height: 44px; }
+.lang { background: none; border: none; color: var(--ink-3); font-size: 12px; cursor: pointer; padding: 8px 0; min-height: 44px; white-space: nowrap; }
 .lang strong { color: var(--ink); font-weight: 600; }
 
 .section { padding: 28px 20px; }
@@ -107,6 +107,34 @@ button { font: inherit; }
 .sheet > div { width: 100%; max-width: 480px; align-self: center; }
 .garment-photo { padding: 14%; background: #1c1c1c; aspect-ratio: 1 / 1 !important; }
 .tap { display: inline-flex; align-items: center; min-height: 44px; }
+
+/* Reventa: the two prices of a design side by side, the forms and the lists under them. */
+.navlink { font-family: var(--display); font-weight: 800; font-stretch: 75%; font-size: 14px; text-transform: uppercase; text-decoration: none; min-height: 44px; display: inline-flex; align-items: center; }
+.quotes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.quote { border: 1px solid var(--line-2); padding: 12px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+/* The price fills its half of the screen: as large as its number of characters (--chars) lets it be, 26px at most. */
+.quote .amount { font-size: min(26px, calc((50vw - 51px) / (var(--chars, 8) * 0.61))); font-weight: 600; line-height: 1.1; white-space: nowrap; }
+@media (min-width: 760px) { .quote .amount { font-size: 26px; } }
+.quote .btn, .duo .btn { padding: 10px 6px; font-size: 15px; }
+.quote .grow { flex: 1; }
+.duo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.panel { border: 1px solid var(--ink); padding: 16px 14px; display: flex; flex-direction: column; gap: 12px; }
+.lines > div { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.lines > div:last-child { border-bottom: 0; }
+.sum > div { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0; font-size: 12px; color: var(--ink-2); }
+.sum > div:last-child { color: var(--ink); font-size: 14px; font-weight: 600; border-top: 1px solid var(--line-2); margin-top: 4px; padding-top: 8px; }
+.label { display: flex; flex-direction: column; gap: 6px; }
+.options { display: flex; gap: 8px; }
+.options .size { flex: 1; min-width: 0; padding: 0 6px; font-size: 14px; }
+/* The smallest phones: the header's four things still fit on one line. */
+@media (max-width: 359px) {
+  .header { padding: 16px 14px; gap: 8px; }
+  .nav { gap: 9px; }
+  .logo { font-size: 22px; }
+}
+.design-thumb { width: 112px; height: 112px; flex-shrink: 0; border: 1px solid #333; background: #1c1c1c; padding: 10px; }
+.tag { border: 1px solid var(--ink); padding: 1px 5px; font-size: 10px; font-weight: 600; white-space: nowrap; }
+.mini { padding: 8px 10px; font-size: 13px; }
 
 /* The measuring notice: stays at the bottom of the screen until it is answered. */
 .consent-slot { position: sticky; bottom: 0; z-index: 40; }

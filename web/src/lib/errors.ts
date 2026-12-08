@@ -8,7 +8,7 @@ import {
 
 import type { TextKey } from "@/lib/i18n";
 
-/** The contract errors a buyer can run into, and the message the site shows for each. */
+/** The contract errors a buyer or a seller can run into, and the message the site shows for each. */
 const byErrorName: Record<string, TextKey> = {
   PriceNotAsExpected: "errorPriceChanged",
   DropNotAsExpected: "errorPriceChanged",
@@ -21,6 +21,21 @@ const byErrorName: Record<string, TextKey> = {
   ERC20InsufficientBalance: "errorNoBalance",
   ERC20InsufficientAllowance: "errorNoAllowance",
   EnforcedPause: "errorPaused",
+  // The resale market.
+  NotListed: "errorListingGone",
+  ListingExpired: "errorListingGone",
+  ListingNoLongerValid: "errorListingGone",
+  NoBid: "errorOfferGone",
+  BidExpired: "errorOfferGone",
+  StorageCeilingAboveBid: "errorOfferStorage",
+  TokenOutsideBid: "errorOfferNumber",
+  BidListFull: "errorOfferListFull",
+  BidNotFunded: "errorOfferListFull",
+  BidNotAsExpected: "errorOfferChanged",
+  NotHolder: "errorNotHolder",
+  MarketNotApproved: "errorNoPermission",
+  ERC721InsufficientApproval: "errorNoPermission",
+  PriceBelowMinimum: "errorPriceLow",
 };
 
 /** Turns what a wallet or the network answered into a message for the buyer. */

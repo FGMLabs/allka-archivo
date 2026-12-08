@@ -20,14 +20,14 @@ Each one-of-a-kind allka garment is an NFT. The NFT is the right to claim the ph
 |---|---|
 | `Prenda` | The NFT contract. One NFT per physical garment. Keeps each drop's storage rules and handles the claim. |
 | `Venta` | The drops: price in USDT0, opening date, early access for $FGM holders. |
-| `Mercado` | Resale between users, with a fixed 2% fee. |
+| `Mercado` | Resale between users: an owner lists a price, or a buyer leaves a bid for a design. Of every sale, 95% goes to the seller, 3% to the brand and 2% to FGM. |
 | Website | Next.js and TypeScript, in English and Spanish, mobile first (later phase). |
 
 The rules the contracts enforce:
 
 - Everything is paid in USDT0. No contract ever holds funds: payments go straight from the buyer to the recipient.
 - An NFT only changes owner through the Market, and always with its owner's approval.
-- The resale fee is fixed at 2% and cannot be raised.
+- The resale fee is fixed and cannot be raised: 3% for the brand (allka) and 2% for FGM. The Market on testnet today is the previous one, with the 2% only, until the new one is deployed.
 - Storage is free for a period; after that a monthly fee accrues up to a cap and is paid when claiming. The right to the garment never expires.
 - $FGM holders get early access to drops, based on a snapshot taken before each drop.
 - Every garment is finished, tagged with its NFT number and stored before its drop goes on sale.

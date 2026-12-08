@@ -2,7 +2,8 @@ import { defineChain, type Address, type Chain } from "viem";
 import { confluxESpaceTestnet } from "viem/chains";
 
 /**
- * Which deployment the site talks to. `testnet` is the Conflux eSpace testnet deployment of 28/11/2026. `local` is a
+ * Which deployment the site talks to. `testnet` is the Conflux eSpace testnet deployment of 28/11/2026, with the market
+ * that replaced the first one on 06/12/2026. `local` is a
  * Hardhat node on this computer, for development: its addresses come from environment variables, because they
  * change every time the node starts.
  */
@@ -49,10 +50,11 @@ const networks: Record<NetworkName, () => Network> = {
     explorerUrl: "https://evmtestnet.confluxscan.org",
     testToken: confluxESpaceTestnet.testnet === true,
     faucetUrl: "https://efaucet.confluxnetwork.org/",
+    // The market of 06/12/2026 (95/3/2 and offers to buy a design). The first one, 0xeD6D…B7A0, is disabled.
     contracts: {
       prenda: "0xB547516c3E028b9eF74d17Da0919DCa60C5bB5BF",
       venta: "0x5eC50edaa37B336dF0C5b609c8a1Bd68FC3B0a8B",
-      mercado: "0xeD6Db0aF1F92d437D0d4dD2080bC5f9c9FEEB7A0",
+      mercado: "0xd72223E4305057B26EBCc95a580B8672b7857DC7",
       paymentToken: "0x6c9398E39B7db291f360f1dd58E0222247DB041B",
     },
   }),

@@ -21,6 +21,9 @@ export function Header() {
           ARCHIVO
         </Link>
         <nav className="nav">
+          <Link href="/reventa" className="navlink">
+            {t("resale")}
+          </Link>
           <button
             type="button"
             className="lang"

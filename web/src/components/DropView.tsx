@@ -99,6 +99,9 @@ export function DropView({ drop }: { drop: CatalogDrop }) {
             );
           })}
         </div>
+        <Link href="/reventa" className="small tap" style={{ alignSelf: "flex-start" }}>
+          {t("lookInResale")}
+        </Link>
       </section>
     </>
   );

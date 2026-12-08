@@ -9,6 +9,7 @@ import { prendaAbi } from "@/abi/prenda";
 import { testUsdt0Abi } from "@/abi/testUsdt0";
 import { ventaAbi } from "@/abi/venta";
 import { garmentOf } from "@/catalog";
+import { resalePathOf } from "@/catalog/resale";
 import { MIN_GAS, network } from "@/config/network";
 import { purchaseId, saleOf, track } from "@/lib/analytics";
 import { messageFor } from "@/lib/errors";
@@ -320,6 +321,11 @@ export function BuyPanel({
         <p className="notice" style={{ margin: 0 }}>
           {notice}
         </p>
+        {status.kind === "sold" && (
+          <Link href={resalePathOf(tokenId)} className="small">
+            {t("lookInResale")}
+          </Link>
+        )}
         {errorLine}
         {error === "slowTx" && explorerLink}
       </div>

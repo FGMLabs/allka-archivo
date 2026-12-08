@@ -19,12 +19,16 @@ contract MercadoTest is Test {
     /// @dev The longest an offer can last. The contract has it as a constant.
     uint48 internal constant MAX_DURATION = 30 days;
     uint80 internal constant PRICE = 100 * 10 ** 6;
+    /// @dev Of a sale at PRICE: 3% to the brand, 2% to the treasury and the rest to the seller.
+    uint256 internal constant ROYALTY = 3 * 10 ** 6;
     uint256 internal constant FEE = 2 * 10 ** 6;
+    uint256 internal constant PROCEEDS = 95 * 10 ** 6;
     uint256 internal constant TOKEN = 1;
     bytes32 internal constant ORDER = keccak256("order 1");
 
     address internal admin = makeAddr("admin");
     address internal treasury = makeAddr("treasury");
+    address internal brand = makeAddr("brand");
     address internal alice = makeAddr("alice");
     address internal bob = makeAddr("bob");
     address internal carol = makeAddr("carol");
@@ -48,7 +52,7 @@ contract MercadoTest is Test {
     ) internal returns (Prenda newPrenda, OpenMinterMock newMinter, Mercado newMercado) {
         newPrenda = new Prenda("Allka Archivo", "ALLKA", paymentToken, treasury, admin, "https://example.test/nft/");
         newMinter = new OpenMinterMock(newPrenda);
-        newMercado = new Mercado(newPrenda, MIN_PRICE);
+        newMercado = new Mercado(newPrenda, MIN_PRICE, brand);
         vm.startPrank(admin);
         newPrenda.setMinter(address(newMinter), true);
         newPrenda.authorizeMarket(address(newMercado));
@@ -116,19 +120,44 @@ contract MercadoTest is Test {
         assertEq(address(mercado.paymentToken()), address(usdt));
         assertEq(mercado.minPrice(), MIN_PRICE);
         assertEq(mercado.MAX_LISTING_DURATION(), 30 days);
+        assertEq(mercado.MAX_BID_DURATION(), 30 days);
         assertEq(mercado.FEE_BPS(), 200);
+        assertEq(mercado.ROYALTY_BPS(), 300);
+        assertEq(mercado.royaltyRecipient(), brand);
+        assertEq(mercado.pendingRoyaltyRecipient(), address(0));
         assertEq(uint8(prenda.marketStatus(address(mercado))), uint8(Prenda.MarketStatus.Authorized));
     }
 
     function test_RevertWhen_MinimumPriceWouldLetTheFeeRoundToZero() public {
         vm.expectRevert(abi.encodeWithSelector(Mercado.MinimumPriceTooLow.selector, uint80(49)));
-        new Mercado(prenda, 49);
+        new Mercado(prenda, 49, brand);
         vm.expectRevert(abi.encodeWithSelector(Mercado.MinimumPriceTooLow.selector, uint80(0)));
-        new Mercado(prenda, 0);
+        new Mercado(prenda, 0, brand);
 
-        // With 50 units the fee is exactly one unit.
-        Mercado smallest = new Mercado(prenda, 50);
+        // With 50 units the share of the treasury is exactly one unit, and so is the brand's.
+        Mercado smallest = new Mercado(prenda, 50, brand);
         assertEq(smallest.minPrice(), 50);
+    }
+
+    /// @dev The share of the brand must not go to nobody, to the market itself, to the NFT contract or to the
+    /// payment token, where it would be lost.
+    function test_RevertWhen_DeployingWithAnAccountOfTheBrandThatWouldLoseTheMoney() public {
+        vm.expectRevert(abi.encodeWithSelector(Mercado.InvalidRoyaltyRecipient.selector, address(0)));
+        new Mercado(prenda, MIN_PRICE, address(0));
+        vm.expectRevert(abi.encodeWithSelector(Mercado.InvalidRoyaltyRecipient.selector, address(prenda)));
+        new Mercado(prenda, MIN_PRICE, address(prenda));
+        vm.expectRevert(abi.encodeWithSelector(Mercado.InvalidRoyaltyRecipient.selector, address(usdt)));
+        new Mercado(prenda, MIN_PRICE, address(usdt));
+
+        address itself = vm.computeCreateAddress(address(this), vm.getNonce(address(this)));
+        vm.expectRevert(abi.encodeWithSelector(Mercado.InvalidRoyaltyRecipient.selector, itself));
+        new Mercado(prenda, MIN_PRICE, itself);
+    }
+
+    function test_DeploymentAnnouncesTheAccountOfTheBrand() public {
+        vm.expectEmit();
+        emit Mercado.RoyaltyRecipientChanged(address(0), brand);
+        new Mercado(prenda, MIN_PRICE, brand);
     }
 
     // ------------------------------------------------------------------------------------------------------------
@@ -381,7 +410,7 @@ contract MercadoTest is Test {
 
     /// @dev The minimum price is compared to the unit, also when it is not a round number of tokens.
     function test_RevertWhen_ThePriceIsOneUnitBelowAMinimumThatIsNotRound() public {
-        Mercado small = new Mercado(prenda, 1_500_000);
+        Mercado small = new Mercado(prenda, 1_500_000, brand);
         vm.prank(admin);
         prenda.authorizeMarket(address(small));
         _sell(alice, TOKEN);
@@ -516,12 +545,13 @@ contract MercadoTest is Test {
         _fundAndApprove(bob, PRICE);
 
         vm.expectEmit(address(mercado));
-        emit Mercado.Sold(TOKEN, alice, bob, PRICE, FEE);
+        emit Mercado.Sold(TOKEN, alice, bob, PRICE, ROYALTY, FEE, false);
         vm.prank(bob);
         mercado.buy(TOKEN, PRICE);
 
-        // 100 USDT0: 98 to the seller, 2 to the treasury.
-        assertEq(usdt.balanceOf(alice), 98 * 10 ** 6);
+        // 100 USDT0: 95 to the seller, 3 to the brand, 2 to the treasury.
+        assertEq(usdt.balanceOf(alice), 95 * 10 ** 6);
+        assertEq(usdt.balanceOf(brand), 3 * 10 ** 6);
         assertEq(usdt.balanceOf(treasury), 2 * 10 ** 6);
         assertEq(usdt.balanceOf(bob), 0);
         assertEq(usdt.balanceOf(address(mercado)), 0);
@@ -569,24 +599,26 @@ contract MercadoTest is Test {
         assertEq(usdt.balanceOf(bob), 4 * uint256(PRICE));
     }
 
-    function test_FeeRoundsDownInFavourOfTheSeller() public {
-        // 10.000049 USDT0: 2% is 0.20000098, which rounds down to 0.200000.
+    function test_BothSharesRoundDownInFavourOfTheSeller() public {
+        // 10.000049 USDT0: 2% is 0.20000098, which rounds down to 0.200000, and 3% is 0.30000147, which rounds
+        // down to 0.300001. The seller keeps the two fractions.
         uint80 price = 10_000_049;
         _sellAndList(alice, TOKEN, price);
         _fundAndApprove(bob, price);
 
         vm.expectEmit(address(mercado));
-        emit Mercado.Sold(TOKEN, alice, bob, price, 200_000);
+        emit Mercado.Sold(TOKEN, alice, bob, price, 300_001, 200_000, false);
         vm.prank(bob);
         mercado.buy(TOKEN, price);
 
         assertEq(usdt.balanceOf(treasury), 200_000);
-        assertEq(usdt.balanceOf(alice), 9_800_049);
+        assertEq(usdt.balanceOf(brand), 300_001);
+        assertEq(usdt.balanceOf(alice), 9_500_048);
     }
 
-    /// @dev At the smallest minimum price a market can be deployed with, the fee is one unit, never zero.
-    function test_FeeIsNeverZeroEvenAtTheSmallestPrice() public {
-        Mercado smallest = new Mercado(prenda, 50);
+    /// @dev At the smallest minimum price a market can be deployed with, each share is one unit, never zero.
+    function test_NoShareIsEverZeroEvenAtTheSmallestPrice() public {
+        Mercado smallest = new Mercado(prenda, 50, brand);
         vm.prank(admin);
         prenda.authorizeMarket(address(smallest));
         _sell(alice, TOKEN);
@@ -601,7 +633,8 @@ contract MercadoTest is Test {
         vm.stopPrank();
 
         assertEq(usdt.balanceOf(treasury), 1);
-        assertEq(usdt.balanceOf(alice), 49);
+        assertEq(usdt.balanceOf(brand), 1);
+        assertEq(usdt.balanceOf(alice), 48);
         assertEq(prenda.ownerOf(TOKEN), bob);
     }
 
@@ -648,13 +681,15 @@ contract MercadoTest is Test {
 
         assertEq(prenda.ownerOf(TOKEN), carol);
         assertEq(prenda.transferCountOf(TOKEN), 2);
-        // Alice got 98, bob paid 100 and got 196, the treasury got 2 + 4.
-        assertEq(usdt.balanceOf(alice), 98 * 10 ** 6);
-        assertEq(usdt.balanceOf(bob), 196 * 10 ** 6);
+        // Alice got 95, bob paid 100 and got 190, the brand got 3 + 6 and the treasury 2 + 4.
+        assertEq(usdt.balanceOf(alice), 95 * 10 ** 6);
+        assertEq(usdt.balanceOf(bob), 190 * 10 ** 6);
+        assertEq(usdt.balanceOf(brand), 9 * 10 ** 6);
         assertEq(usdt.balanceOf(treasury), 6 * 10 ** 6);
     }
 
-    /// @dev Pointless but harmless: the seller pays the 2% fee to the treasury and keeps the NFT.
+    /// @dev Pointless but harmless: the seller pays the 3% of the brand and the 2% of the treasury, and keeps
+    /// the NFT.
     function test_SellerCanBuyTheirOwnOffer() public {
         _sellAndList(alice, TOKEN, PRICE);
         _fundAndApprove(alice, PRICE);
@@ -663,7 +698,8 @@ contract MercadoTest is Test {
         mercado.buy(TOKEN, PRICE);
 
         assertEq(prenda.ownerOf(TOKEN), alice);
-        assertEq(usdt.balanceOf(alice), 98 * 10 ** 6);
+        assertEq(usdt.balanceOf(alice), PROCEEDS);
+        assertEq(usdt.balanceOf(brand), ROYALTY);
         assertEq(usdt.balanceOf(treasury), FEE);
         _assertNoListing(TOKEN);
     }
@@ -1277,7 +1313,8 @@ contract MercadoTest is Test {
         vm.prank(bob);
         usdt.mint(1);
 
-        // One unit short: the seller's part goes through, the fee does not, and so nothing goes through.
+        // One unit short: the seller's part and the brand's go through, the treasury's does not, and so nothing
+        // goes through.
         vm.prank(bob);
         vm.expectRevert(
             abi.encodeWithSelector(IERC20Errors.ERC20InsufficientAllowance.selector, address(mercado), FEE - 1, FEE)
@@ -1290,7 +1327,27 @@ contract MercadoTest is Test {
         assertEq(usdt.balanceOf(bob), PRICE);
     }
 
-    /// @dev The buyer approved enough for the seller's part but not for the fee: nobody gets paid.
+    /// @dev The buyer approved enough for the seller's part but not for the share of the brand: nobody gets paid.
+    function test_RevertWhen_TheBuyerApprovedOnlyTheSellersPart() public {
+        _sellAndList(alice, TOKEN, PRICE);
+        vm.startPrank(bob);
+        usdt.mint(PRICE);
+        usdt.approve(address(mercado), PROCEEDS);
+        vm.stopPrank();
+
+        vm.prank(bob);
+        vm.expectRevert(
+            abi.encodeWithSelector(IERC20Errors.ERC20InsufficientAllowance.selector, address(mercado), 0, ROYALTY)
+        );
+        mercado.buy(TOKEN, PRICE);
+
+        assertEq(usdt.balanceOf(alice), 0);
+        assertEq(usdt.balanceOf(brand), 0);
+        assertEq(usdt.balanceOf(bob), PRICE);
+        assertEq(prenda.ownerOf(TOKEN), alice);
+    }
+
+    /// @dev The buyer approved enough for the seller's part and the brand's but not for the fee: nobody gets paid.
     function test_RevertWhen_TheBuyerApprovedEverythingButTheFee() public {
         _sellAndList(alice, TOKEN, PRICE);
         vm.startPrank(bob);
@@ -1305,6 +1362,7 @@ contract MercadoTest is Test {
         mercado.buy(TOKEN, PRICE);
 
         assertEq(usdt.balanceOf(alice), 0);
+        assertEq(usdt.balanceOf(brand), 0);
         assertEq(usdt.balanceOf(bob), PRICE);
         assertEq(prenda.ownerOf(TOKEN), alice);
     }
@@ -1316,7 +1374,7 @@ contract MercadoTest is Test {
 
         vm.prank(bob);
         vm.expectRevert(
-            abi.encodeWithSelector(IERC20Errors.ERC20InsufficientBalance.selector, bob, 0, uint256(PRICE) - FEE)
+            abi.encodeWithSelector(IERC20Errors.ERC20InsufficientBalance.selector, bob, 0, PROCEEDS)
         );
         mercado.buy(TOKEN, PRICE);
 
@@ -1332,10 +1390,13 @@ contract MercadoTest is Test {
         mercado.buy(TOKEN, price);
 
         uint256 fee = (uint256(price) * 2) / 100;
+        uint256 royalty = (uint256(price) * 3) / 100;
         assertEq(usdt.balanceOf(treasury), fee);
-        assertEq(usdt.balanceOf(alice), price - fee);
-        assertEq(usdt.balanceOf(alice) + usdt.balanceOf(treasury), price);
+        assertEq(usdt.balanceOf(brand), royalty);
+        assertEq(usdt.balanceOf(alice), price - royalty - fee);
+        assertEq(usdt.balanceOf(alice) + usdt.balanceOf(brand) + usdt.balanceOf(treasury), price);
         assertGt(fee, 0);
+        assertGt(royalty, 0);
         assertEq(usdt.balanceOf(bob), 0);
         assertEq(usdt.balanceOf(address(mercado)), 0);
         assertEq(usdt.balanceOf(address(prenda)), 0);
@@ -1363,7 +1424,8 @@ contract MercadoTest is Test {
         assertTrue(buyer.callbackRan());
         assertFalse(buyer.secondPurchaseWorked());
         assertEq(otherPrenda.ownerOf(TOKEN), address(buyer));
-        assertEq(token.balanceOf(alice), uint256(PRICE) - FEE);
+        assertEq(token.balanceOf(alice), PROCEEDS);
+        assertEq(token.balanceOf(brand), ROYALTY);
         assertEq(token.balanceOf(treasury), FEE);
         assertEq(token.balanceOf(address(buyer)), PRICE);
     }
@@ -1384,7 +1446,7 @@ contract MercadoTest is Test {
         otherMercado.buy(TOKEN, PRICE);
         assertEq(otherPrenda.ownerOf(TOKEN), alice);
 
-        // Now he has enough for the seller's part, but not for the fee.
+        // Now he has enough for the seller's part and the brand's, but not for the fee.
         token.mint(bob, uint256(PRICE) - FEE);
         vm.startPrank(bob);
         token.approve(address(otherMercado), PRICE);
@@ -1411,15 +1473,17 @@ contract MercadoTest is Test {
         token.approve(address(otherMercado), PRICE);
     }
 
-    function test_BuyReachesASellerAndATreasuryThatTheIssuerBlocked() public {
+    function test_BuyReachesASellerABrandAndATreasuryThatTheIssuerBlocked() public {
         (BlocklistTokenMock token, Mercado otherMercado, Prenda otherPrenda) = _blocklistSetup();
         token.setBlocked(alice, true);
+        token.setBlocked(brand, true);
         token.setBlocked(treasury, true);
 
         vm.prank(bob);
         otherMercado.buy(TOKEN, PRICE);
 
-        assertEq(token.balanceOf(alice), uint256(PRICE) - FEE);
+        assertEq(token.balanceOf(alice), PROCEEDS);
+        assertEq(token.balanceOf(brand), ROYALTY);
         assertEq(token.balanceOf(treasury), FEE);
         assertEq(otherPrenda.ownerOf(TOKEN), bob);
     }
@@ -1453,7 +1517,8 @@ contract MercadoTest is Test {
  * @notice One offer on the market against a simple model of when it can be taken (fourth review). The model has no
  * way back from "dead", so this also checks that no sequence revives an offer, and that nothing a third party does
  * kills it. It covers what the stateful tests of the three contracts do not: transfers opened, the approval of the
- * NFT given to a wallet, the market disabled. Random sequences of 32 steps out of 14 kinds of operation.
+ * NFT given to a wallet, the market disabled. Random sequences of 32 steps out of 14 kinds of operation. At every
+ * step, what the market answers to {Mercado-isListingLive} is compared with the model too.
  */
 contract MercadoOfferModelTest is Test {
     uint80 internal constant MIN_PRICE = 10 * 10 ** 6;
@@ -1490,7 +1555,7 @@ contract MercadoOfferModelTest is Test {
         usdt = new TestUSDT0();
         prenda = new Prenda("Allka Archivo", "ALLKA", usdt, treasury, admin, "");
         OpenMinterMock minter = new OpenMinterMock(prenda);
-        mercado = new Mercado(prenda, MIN_PRICE);
+        mercado = new Mercado(prenda, MIN_PRICE, makeAddr("brand"));
         otherMarket = new OpenMarketMock(prenda);
         vm.startPrank(admin);
         prenda.setMinter(address(minter), true);
@@ -1639,9 +1704,12 @@ contract MercadoOfferModelTest is Test {
         bool everRefused;
         for (uint256 i = 0; i < 32; i++) {
             _step(uint8(seed >> (8 * i)));
-            if (paused) continue;
-            bool ok = _canBeTaken();
             bool expected = !dead && !disabled && (approvesForAll || approvedForX == address(mercado));
+            // What the market answers when asked, which does not look at the pause...
+            assertEq(mercado.isListingLive(X), expected, "the market does not say what the model says");
+            if (paused) continue;
+            // ...and what happens when somebody with the price tries.
+            bool ok = _canBeTaken();
             assertEq(ok, expected, "the offer is not as the model says");
             if (everRefused) assertFalse(ok, "an offer came back");
             if (!ok) everRefused = true;
