@@ -13,6 +13,7 @@ import {
   STORE_PIECE_IDS,
   STORE_PIECES,
   storeLinkOf,
+  withFallbacks,
 } from "../src/catalog/store.ts";
 
 const PHOTO = `${STORE_PHOTO_PREFIX}nueva-coleccion-fotos-web-06-5d6d1f4ab372ea986517946758784994-1024-1024.jpg`;
@@ -86,6 +87,43 @@ test("the product is found after other blocks of the page", () => {
     `<script type="application/ld+json">{"@type":"BreadcrumbList"}</script>` +
     `<script type='application/ld+json'>${JSON.stringify(product())}</script>`;
   assert.equal(factsFromPage(html)?.name, 'SHORT "BRB"');
+});
+
+test("a page with two products is not used: it would not be known which one is the garment", () => {
+  const html = page(product()) + page(product({ name: "OTRA PRENDA" }));
+  assert.equal(factsFromPage(html), undefined);
+  assert.equal(factsFromPage(page([product(), product({ name: "OTRA" })])), undefined);
+  assert.equal(factsFromPage(page({ "@graph": [product(), { "@type": "WebPage", mainEntity: product() }] })), undefined);
+});
+
+test("the product is also found inside a list, a @graph or as the main entity of the page", () => {
+  assert.equal(factsFromPage(page([{ "@type": "WebSite" }, product()]))?.name, 'SHORT "BRB"');
+  assert.equal(factsFromPage(page({ "@graph": [{ "@type": "WebPage" }, product()] }))?.name, 'SHORT "BRB"');
+  assert.equal(factsFromPage(page({ "@type": "WebPage", mainEntity: product() }))?.name, 'SHORT "BRB"');
+  assert.equal(factsFromPage(page(product({ "@type": ["Product", "Thing"] })))?.name, 'SHORT "BRB"');
+});
+
+test("stock is read with or without https and without the schema.org address", () => {
+  for (const availability of ["https://schema.org/InStock", "http://schema.org/InStock", "InStock"]) {
+    assert.equal(factsFromProduct(product({ offers: { priceCurrency: "ARS", lowPrice: 1, availability } }))?.inStock, true);
+  }
+  for (const availability of ["https://schema.org/OutOfStock", "https://schema.org/InStockX", "", undefined]) {
+    assert.equal(factsFromProduct(product({ offers: { priceCurrency: "ARS", lowPrice: 1, availability } }))?.inStock, false);
+  }
+});
+
+test("a photo path that climbs out of the store's folder is left out", () => {
+  const climbing = `${STORE_PHOTO_PREFIX}../../../006/000/111/products/x-1024-1024.jpg`;
+  assert.deepEqual(factsFromProduct(product({ image: [climbing, PHOTO] }))?.photos, [PHOTO]);
+});
+
+test("garments that could not be read show the catalog's values, and are named", () => {
+  const read = factsFromProduct(product());
+  const result = withFallbacks(STORE_PIECE_IDS.map((_, index) => (index === 1 ? read : undefined)));
+  assert.deepEqual(result.facts[STORE_PIECE_IDS[1]], read);
+  assert.deepEqual(result.facts[STORE_PIECE_IDS[0]], STORE_PIECES[STORE_PIECE_IDS[0]].fallback);
+  assert.deepEqual(result.missing, STORE_PIECE_IDS.filter((_, index) => index !== 1));
+  assert.deepEqual(withFallbacks(STORE_PIECE_IDS.map(() => read)).missing, []);
 });
 
 test("names are cut short and lose control characters", () => {

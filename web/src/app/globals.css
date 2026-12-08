@@ -117,7 +117,7 @@ button { font: inherit; }
 .character { display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 6px 10px; border: 1px solid var(--line-2);
   background: #1c1c1c; color: var(--ink); text-align: left; font: inherit; }
 .character[aria-pressed="true"] { border-color: var(--ink); }
-.character[aria-disabled="true"] { background: #2a2a2a; cursor: not-allowed; }
+.character.locked { background: #2a2a2a; cursor: not-allowed; }
 .tap { display: inline-flex; align-items: center; min-height: 44px; }
 
 /* Reventa: the two prices of a design side by side, the forms and the lists under them. */

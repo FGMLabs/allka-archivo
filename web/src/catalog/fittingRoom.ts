@@ -79,7 +79,8 @@ const STORE: Wearable[] = [
     drop: "BRB",
     slot: "top",
     kind: "tee",
-    colors: [BLACK, NAVY, RED],
+    // Each color shows the store's photo of that color; the red one has its skull in black.
+    colors: [{ ...BLACK, photoWord: "fotos-web-03" }, NAVY, { ...RED, accent: "#141414", photoWord: "fotos-web-01" }],
     details: { print: "skull" },
     store: "brbRemera",
   },
@@ -89,7 +90,7 @@ const STORE: Wearable[] = [
     drop: "BRB",
     slot: "bottom",
     kind: "shorts",
-    colors: [BLACK, NAVY, RED],
+    colors: [{ ...BLACK, photoWord: "fotos-web-06" }, NAVY, { ...RED, photoWord: "fotos-web-04" }],
     details: { long: true },
     store: "brbShort",
   },

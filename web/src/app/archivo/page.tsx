@@ -3,7 +3,8 @@ import { bambuReleased } from "@/config/bambu";
 import { storeFacts } from "@/lib/storeFacts";
 
 export default async function ArchivePage() {
-  // Read on the server, at most once an hour: visitors never read the store, nor the network, to see the fitting room.
+  // Read by the server, at most once an hour. Visitors' phones only load the store's photos, and no one reads the
+  // network to see the fitting room.
   const facts = await storeFacts();
   return (
     <div style={{ minHeight: "60vh" }}>
