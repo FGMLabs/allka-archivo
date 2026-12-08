@@ -40,7 +40,9 @@ export interface AnalyticsEvents {
   /** The reason is the name of one of the site's own messages, never the text of an error. */
   checkout_error: { step: "approve" | "buy" | "wait"; reason: TextKey };
   /** From the fitting room, which piece. From the wardrobe only that it happened: those pieces are the wallet's own. */
-  try_on: { piece: string; slot: string; origin: "fitting" } | { slot: string; origin: "wardrobe" };
+  try_on: { piece: string; slot: string; origin: "fitting" | "store" } | { slot: string; origin: "wardrobe" };
+  /** A tap on the link to a garment of the allka store, from the fitting room. */
+  store_click: { piece: string };
   avatar_move: { move: string };
   photo_taken: Nothing;
   photo_share: { method: "share" | "download" };

@@ -12,6 +12,7 @@ import { catalog, dropOfGarment, garmentOf } from "@/catalog";
 import { resalePathOf } from "@/catalog/resale";
 import {
   lookOf,
+  storeWearables,
   wearableById,
   wearableOfToken,
   wearables,
@@ -19,21 +20,33 @@ import {
   type Slot,
   type Wearable,
 } from "@/catalog/fittingRoom";
+import {
+  dollarsOf,
+  photoFor,
+  smallPhoto,
+  STORE_PIECES,
+  storeLinkOf,
+  type StoreFacts,
+  type StorePieceId,
+} from "@/catalog/store";
 import { MIN_GAS, network } from "@/config/network";
 import { track } from "@/lib/analytics";
 import { formatUsd, shortAddress } from "@/lib/format";
-import { useLanguage, type TextKey } from "@/lib/i18n";
-import { useGarments } from "@/hooks/useGarments";
+import { fill, useLanguage, type TextKey } from "@/lib/i18n";
 import { clearOutfit, hasOutfit, loadNick, loadOutfit, NICK_PATTERN, saveNick, saveOutfit } from "@/lib/profile";
 import { useWallet } from "@/lib/wallet";
 
 import type { AvatarController, AvatarMove } from "./AvatarStage";
+import { CharacterPicker } from "./CharacterPicker";
 import { GarmentIcon } from "./GarmentIcon";
 import { PrivateLink } from "./PrivateLink";
 import { TestTokenButton } from "./TestTokenButton";
 import { WalletGate } from "./WalletGate";
 
 const tokenIds = Object.keys(catalog.garments).map(Number);
+/** The store drops in the fitting room, in the order of the store's home page. */
+const STORE_DROPS = [...new Set(storeWearables.map((wearable) => wearable.drop))];
+const PESOS = new Intl.NumberFormat("es-AR");
 const SLOTS: { slot: Slot; label: TextKey }[] = [
   { slot: "top", label: "slotTop" },
   { slot: "bottom", label: "slotBottom" },
@@ -68,7 +81,15 @@ type Tab = "fitting" | "wardrobe" | "profile";
  * Mi archivo: the avatar on top, with its moves and a photo button, then three tabs. The fitting room works for
  * anyone; the wardrobe and the profile need a connected wallet. The outfit and the nick are kept on this phone.
  */
-export function ArchiveView() {
+export function ArchiveView({
+  storeFacts,
+  bambu,
+}: {
+  /** Name, photos and price of each store garment, read by the server from allka.com.ar. */
+  storeFacts: Record<StorePieceId, StoreFacts>;
+  /** Whether Bambu was released. Until then he is a locked silhouette next to the doll. */
+  bambu: boolean;
+}) {
   const { t, language } = useLanguage();
   const { address, chainId } = useWallet();
   const { disconnect } = useDisconnect();
@@ -84,8 +105,6 @@ export function ArchiveView() {
   const [avatarReady, setAvatarReady] = useState(false);
   const controller = useRef<AvatarController | null>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
-  // Sold or claimed pieces say so in the fitting room instead of offering to buy them.
-  const { garments } = useGarments(tokenIds);
 
   // What this phone keeps for this wallet, or for a visitor.
   useEffect(() => {
@@ -150,7 +169,7 @@ export function ArchiveView() {
   const put = (wearable: Wearable, color: number, origin: "fitting" | "wardrobe") => {
     if (!isOn(wearable)) {
       if (origin === "wardrobe") track("try_on", { slot: wearable.slot, origin });
-      else track("try_on", { piece: wearable.id, slot: wearable.slot, origin });
+      else track("try_on", { piece: wearable.id, slot: wearable.slot, origin: wearable.store ? "store" : "fitting" });
     }
     change({ ...outfit, [wearable.slot]: { id: wearable.id, color } });
   };
@@ -263,6 +282,7 @@ export function ArchiveView() {
             onReady={setAvatarReady}
           />
         </AvatarBoundary>
+        <CharacterPicker bambu={bambu} />
         <div className="moves">
           {MOVES.map(({ move, label }) => (
             <button
@@ -342,21 +362,100 @@ export function ArchiveView() {
           <p className="small muted" style={{ margin: 0 }}>
             {t("fittingNote")}
           </p>
+
+          <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+            <div className="row">
+              <h2 className="display" style={{ margin: 0, fontSize: 22 }}>
+                {t("fromStore")}
+              </h2>
+              <span className="tag">ALLKA.COM.AR</span>
+            </div>
+            <p className="notice" style={{ margin: 0 }}>
+              {t("storeNote")}
+            </p>
+            {STORE_DROPS.map((drop) => (
+              <div key={drop} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                <span className="display small muted">{drop}</span>
+                <div className="wardrobe">
+                  {storeWearables
+                    .filter((wearable) => wearable.drop === drop)
+                    .map((wearable) => {
+                      const id = wearable.store as StorePieceId;
+                      const facts = storeFacts[id] ?? STORE_PIECES[id].fallback;
+                      const on = isOn(wearable);
+                      const color = on ? (outfit[wearable.slot]?.color ?? 0) : 0;
+                      const photo = photoFor(facts.photos, wearable.colors[color]?.photoWord);
+                      return (
+                        <article key={wearable.id} className="hanger" data-worn={on}>
+                          <div className="photo store-photo">
+                            {photo && (
+                              // A photo of the allka store, from its own image server.
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img src={smallPhoto(photo)} alt={facts.name} loading="lazy" decoding="async" />
+                            )}
+                          </div>
+                          <span className="small">{facts.name}</span>
+                          <span className="store-price">
+                            <strong>US$ {dollarsOf(facts.pricePesos)}</strong>
+                            <span className="small muted">
+                              {facts.inStock
+                                ? fill(t("pesosAtStore"), { price: `$${PESOS.format(facts.pricePesos)}` })
+                                : t("outOfStock")}
+                            </span>
+                          </span>
+                          {wearable.colors.length > 1 && (
+                            <div className="colors">
+                              {wearable.colors.map((option, index) => (
+                                <button
+                                  key={option.name.es}
+                                  type="button"
+                                  className="color"
+                                  aria-label={option.name[language]}
+                                  aria-pressed={on && color === index}
+                                  style={{ background: option.color }}
+                                  onClick={() => wearWith(wearable, index)}
+                                />
+                              ))}
+                            </div>
+                          )}
+                          <button
+                            type="button"
+                            className={on ? "btn btn-ghost btn-block" : "btn btn-block"}
+                            onClick={() => toggle(wearable, color)}
+                          >
+                            {on ? t("takeOff") : t("tryOn")}
+                          </button>
+                          <a
+                            className="btn btn-ghost btn-block store-link"
+                            href={storeLinkOf(STORE_PIECES[id].slug)}
+                            target="_blank"
+                            rel="noopener"
+                            onClick={() => track("store_click", { piece: wearable.id })}
+                          >
+                            {facts.inStock ? t("buyAtStore") : t("seeAtStore")} ↗
+                          </a>
+                        </article>
+                      );
+                    })}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <h2 className="display" style={{ margin: 0, fontSize: 22 }}>
+            {t("fromArchive")}
+          </h2>
           {SLOTS.map(({ slot, label }) => {
-            const items = wearables.filter((wearable) => wearable.slot === slot);
+            const items = wearables.filter((wearable) => wearable.slot === slot && !wearable.store);
             if (items.length === 0) return null;
             return (
               <div key={slot} style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-                <h2 className="display" style={{ margin: 0, fontSize: 22 }}>
-                  {t(label)}
-                </h2>
+                <span className="display small muted">{t(label)}</span>
                 <div className="wardrobe">
                   {items.map((wearable) => {
                     const on = isOn(wearable);
                     const color = on ? (outfit[slot]?.color ?? 0) : 0;
                     const mine = wearable.tokenId !== undefined && owned.includes(wearable.tokenId);
-                    const onChain = wearable.tokenId !== undefined ? garments.get(wearable.tokenId) : undefined;
-                    const gone = Boolean(onChain && (onChain.sold || onChain.used));
                     return (
                       <article key={wearable.id} className="hanger" data-worn={on}>
                         <div className="photo garment-photo">
@@ -393,13 +492,10 @@ export function ArchiveView() {
                         </button>
                         {mine ? (
                           <span className="small">{t("yours")}</span>
-                        ) : wearable.tokenId !== undefined && gone ? (
-                          <Link href={`/prenda/${wearable.tokenId}`} className="small muted tap">
-                            {t("sold")}
-                          </Link>
                         ) : wearable.tokenId !== undefined ? (
+                          // Whether it is still for sale is said on its page: the fitting room does not read the network.
                           <Link href={`/prenda/${wearable.tokenId}`} className="btn btn-ghost btn-block">
-                            {t("buy")} →
+                            {t("seePiece")} →
                           </Link>
                         ) : (
                           <span className="small muted">{t("comingSoon")}</span>

@@ -409,24 +409,39 @@ function dressTop(rig: Rig, look: PieceLook, wear: Wear, redraw: () => void) {
   }
 
   // The print on the chest (on the jacket, to one side of the zip; smaller on the tank top).
+  const kind = look.details?.print ?? "allka";
+  if (kind === "none") return;
+  // The allka word is wide and short; the skull and the emblem are drawn in a square, bigger and centred.
+  const graphic = kind !== "allka";
   const print = new THREE.Mesh(
-    new THREE.PlaneGeometry(0.34, 0.12),
-    new THREE.MeshBasicMaterial({ map: printTexture(look.accent, redraw), transparent: true }),
+    graphic ? new THREE.PlaneGeometry(0.4, 0.3) : new THREE.PlaneGeometry(0.34, 0.12),
+    new THREE.MeshBasicMaterial({
+      map: graphic ? graphicTexture(kind, look.accent) : printTexture(look.accent, redraw),
+      transparent: true,
+    }),
   );
-  print.position.set(look.kind === "jacket" ? 0.14 : 0, 1.22, 0.33);
+  print.position.set(look.kind === "jacket" ? 0.14 : 0, graphic ? 1.17 : 1.22, graphic ? 0.335 : 0.33);
   print.scale.setScalar(look.kind === "jacket" ? 0.55 : look.kind === "tank" ? 0.7 : 1);
   wear(rig.root, print);
 }
 
 function dressBottom(rig: Rig, look: PieceLook, wear: Wear) {
-  // Shorts: a waistband and two wide legs down to the knees.
-  const waist = part(new THREE.CylinderGeometry(0.31, 0.3, 0.16, 24), look.color, 0.9);
+  // Shorts: a waistband and two wide legs down to the knees, or past them.
+  const details = look.details ?? {};
+  const waist = part(new THREE.CylinderGeometry(0.31, 0.3, 0.16, 24), details.waistband ?? look.color, 0.9);
   waist.position.y = 0.7;
   wear(rig.root, waist);
+  const length = details.long ? 0.44 : 0.3;
+  const middle = 0.68 - length / 2;
   for (const side of [-1, 1]) {
-    const leg = part(new THREE.CylinderGeometry(0.14, 0.15, 0.3, 18), look.color, 0.9);
-    leg.position.set(side * 0.15, 0.53, 0);
+    const leg = part(new THREE.CylinderGeometry(0.14, details.long ? 0.155 : 0.15, length, 18), look.color, 0.9);
+    leg.position.set(side * 0.15, middle, 0);
     wear(rig.root, leg);
+    if (details.sideStripes) {
+      const stripe = part(new THREE.BoxGeometry(0.02, length - 0.02, 0.05), look.accent, 0.7);
+      stripe.position.set(side * 0.295, middle, 0);
+      wear(rig.root, stripe);
+    }
   }
 }
 
@@ -439,6 +454,23 @@ function dressAccessory(rig: Rig, look: PieceLook, wear: Wear) {
   const pocket = part(new RoundedBoxGeometry(0.34, 0.2, 0.08, 3, 0.04), look.color, 0.85, camo ? camoTexture() : undefined);
   pocket.position.set(0, 0.92, -0.55);
   wear(rig.root, pocket);
+  if (look.details?.spikes) {
+    // Studs: a row on top of the bag and a column on each side.
+    const spike = () => part(new THREE.ConeGeometry(0.03, 0.08, 10), "#9a9a9a", 0.25);
+    for (let i = -2; i <= 2; i++) {
+      const top = spike();
+      top.position.set(i * 0.1, 1.41, -0.42);
+      wear(rig.root, top);
+    }
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < 3; i++) {
+        const stud = spike();
+        stud.rotation.z = -side * (Math.PI / 2);
+        stud.position.set(side * 0.29, 0.92 + i * 0.16, -0.42);
+        wear(rig.root, stud);
+      }
+    }
+  }
   for (const side of [-1, 1]) {
     // Straps: over the shoulder and down the chest, with a buckle.
     const over = part(new THREE.BoxGeometry(0.07, 0.05, 0.5), look.accent, 0.6);
@@ -490,6 +522,98 @@ function printTexture(color: string, redraw: () => void): THREE.CanvasTexture {
       })
       .catch(() => {});
   }
+  return texture;
+}
+
+/**
+ * The prints of the store's tees, drawn as simple shapes: the skull and crossbones of BRB and the emblem of MYDAWG.
+ * They are a nod to the real prints, not copies of them.
+ */
+function graphicTexture(kind: "skull" | "emblem", color: string): THREE.CanvasTexture {
+  const canvas = document.createElement("canvas");
+  canvas.width = 256;
+  canvas.height = 192;
+  const context = canvas.getContext("2d");
+  if (context) {
+    context.fillStyle = color;
+    context.strokeStyle = color;
+    context.lineCap = "round";
+    if (kind === "skull") {
+      // Crossbones behind, then the skull with its eyes and nose cut out.
+      context.lineWidth = 22;
+      for (const [x1, y1, x2, y2] of [
+        [52, 40, 204, 160],
+        [204, 40, 52, 160],
+      ]) {
+        context.beginPath();
+        context.moveTo(x1, y1);
+        context.lineTo(x2, y2);
+        context.stroke();
+      }
+      for (const [x, y] of [
+        [46, 34],
+        [210, 34],
+        [46, 166],
+        [210, 166],
+      ]) {
+        context.beginPath();
+        context.arc(x, y, 18, 0, Math.PI * 2);
+        context.fill();
+      }
+      context.beginPath();
+      context.arc(128, 86, 54, 0, Math.PI * 2);
+      context.fill();
+      context.fillRect(98, 110, 60, 44);
+      context.globalCompositeOperation = "destination-out";
+      for (const x of [106, 150]) {
+        context.beginPath();
+        context.arc(x, 88, 16, 0, Math.PI * 2);
+        context.fill();
+      }
+      context.beginPath();
+      context.moveTo(128, 104);
+      context.lineTo(120, 120);
+      context.lineTo(136, 120);
+      context.closePath();
+      context.fill();
+      context.fillRect(110, 136, 6, 18);
+      context.fillRect(125, 136, 6, 18);
+      context.fillRect(140, 136, 6, 18);
+    } else {
+      // A hexagon with four pointed arms and a ring inside: the emblem of MYDAWG, simplified.
+      context.lineWidth = 10;
+      const hexagon = (radius: number) => {
+        context.beginPath();
+        for (let i = 0; i < 6; i++) {
+          const angle = (Math.PI / 3) * i + Math.PI / 6;
+          const x = 128 + radius * Math.cos(angle);
+          const y = 96 + radius * Math.sin(angle);
+          if (i === 0) context.moveTo(x, y);
+          else context.lineTo(x, y);
+        }
+        context.closePath();
+      };
+      hexagon(34);
+      context.stroke();
+      hexagon(16);
+      context.fill();
+      for (const [dx, dy] of [
+        [-1, -1],
+        [1, -1],
+        [-1, 1],
+        [1, 1],
+      ]) {
+        context.beginPath();
+        context.moveTo(128 + dx * 26, 96 + dy * 20);
+        context.lineTo(128 + dx * 104, 96 + dy * 66);
+        context.lineTo(128 + dx * 70, 96 + dy * 14);
+        context.closePath();
+        context.fill();
+      }
+    }
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
   return texture;
 }
 
