@@ -54,6 +54,11 @@ const dictionary = {
     heroText:
       "Lo más único de allka. Cada pieza viene con su certificado digital: la prenda es tuya desde que la comprás y la pedís cuando quieras.",
     seePieces: "VER LAS PIEZAS",
+    bambuEyebrow: "PROJECT 001",
+    bambuText: "Nació en una pintura. Ahora vive en el taller de allka.",
+    bambuVideo: "Bambu, el panda de allka, saluda desde su taller.",
+    pauseVideo: "Pausar el video",
+    playVideo: "Reproducir el video",
     howItWorks: "CÓMO FUNCIONA",
     step1Title: "Comprá",
     step1Text: "Con tu billetera cripto. Muy pronto, también con tarjeta, como en cualquier tienda.",
@@ -287,6 +292,11 @@ const dictionary = {
     heroText:
       "The most unique of allka. Every piece comes with its digital certificate: the garment is yours from the moment you buy it, and you request it whenever you want.",
     seePieces: "SEE THE PIECES",
+    bambuEyebrow: "PROJECT 001",
+    bambuText: "Born on a canvas. Now he lives in allka's workshop.",
+    bambuVideo: "Bambu, allka's panda, waves from his workshop.",
+    pauseVideo: "Pause the video",
+    playVideo: "Play the video",
     howItWorks: "HOW IT WORKS",
     step1Title: "Buy",
     step1Text: "With your crypto wallet. Soon also by card, like in any shop.",
