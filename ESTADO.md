@@ -1,6 +1,6 @@
 # ESTADO — Allka Archivo
 
-Última actualización: 06/12/2026
+Última actualización: 15/12/2026
 
 Bitácora del proyecto: decisiones, avance y pendientes. Se lee al empezar cada sesión de trabajo, junto con [CLAUDE.md](CLAUDE.md) y [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md).
 
@@ -12,6 +12,7 @@ Bitácora del proyecto: decisiones, avance y pendientes. Se lee al empezar cada 
   - Desplegado en la testnet de Conflux eSpace el 28/11/2026, desde la computadora del dueño, con el código publicado en ConfluxScan y un drop de prueba cargado (ver abajo).
 - Fase 2 en curso (sitio), en la rama `fase-2/sitio`. Hay una primera versión que lee los contratos de la testnet: el drop, la página de cada prenda con la compra en USDT0 y "Mi archivo". Falta que el dueño la pruebe desde el celular (ver "Sitio (Fase 2)").
 - Reventa (Fase 3) adelantada a pedido del dueño. El 05/12/2026 eligió la opción A del consejo sobre el mercado de reventa (regalía para la marca y ofertas de compra por diseño, juntas en un Mercado nuevo) y pidió avanzar con el código y ver cómo quedaría en la página, sin esperar a aprobar la Fase 2. Se hizo en una rama aparte, `fase-3/reventa`, para no mezclarlo con la Fase 2, que sigue pendiente de su prueba. Hecho: el Mercado nuevo con sus tests y dos revisiones independientes (la quinta y la sexta), y la pantalla de reventa del sitio. El 06/12/2026 el dueño desplegó el Mercado nuevo en la testnet y cargó el drop de prueba 2, y la pantalla ya lee ese Mercado. Falta: que el dueño la pruebe desde el celular con dos billeteras (ver "Reventa (Fase 3)").
+- Portada con Bambu (15/12/2026), a pedido del dueño: la página principal abre con un video corto de Bambu saludando desde su taller. Rama `mejora/portada-bambu`, que sale de `fase-3/reventa`. Falta que el dueño la vea en el celular y dé el ok para publicarla (ver "Portada con Bambu").
 - Hoja de ruta propuesta el 02/12/2026, a pedido del dueño: [docs/HOJA_DE_RUTA.md](docs/HOJA_DE_RUTA.md). Siete etapas: cerrar lo pendiente, ingreso con mail, reventa, reclamo y panel, pago con tarjeta, seguridad con auditoría y mainnet, y mundo virtual. El dueño respondió "ok" el 02/12/2026, justo después de pasar la Fase 1 a `main`. Se tomó como ok a la dirección propia y al orden propuesto, con el ingreso con mail antes que la reventa. El código de la etapa siguiente espera a que apruebe la Fase 2. El pull request #2 (el sitio) apunta ahora a `main`.
 
 ## Decisiones tomadas
@@ -604,6 +605,50 @@ Lo hizo el dueño desde su computadora con Windows, con los pasos de [docs/DESPL
 - Comprobado en la lista de transacciones de `Prenda` en ConfluxScan (API pública, 06/12/2026): `authorizeMarket` con la dirección nueva (transacción `0x1b33ddf83fde6bf4a70735e3628e4102c4d610b044f041075721dbc06f69cc93`) y, 11 segundos después, `disableMarket` con la del 28/11 (transacción `0x02da597ac2ecac97b665b0c21d8fb9ee604f01609bcea1dcb3840e7557603643`). Las dos salieron bien y las mandó la cuenta de testnet del dueño.
 - Código publicado en ConfluxScan con `npx hardhat ignition verify chain-71-mercado-2 --network confluxESpaceTestnet` ("Contract verified successfully", en la captura del dueño). Según ConfluxScan: compilador 0.8.38, optimizador con 200 pasadas, objetivo de EVM `osaka`; el contrato de prendas es `0xB547…B5BF`, el precio mínimo es 1 USDT0 de prueba y el 3% de la marca va a la cuenta de testnet del dueño. Qué cuenta recibe el 3% en mainnet sigue pendiente.
 - Drop de prueba 2 cargado con `scripts/create-test-drop.ts`: diseño A, prendas 201 a 203; diseño B, prendas 204 a 206; 5 USDT0 de prueba cada una. Abre el 06/12/2026 a las 21:45:36 de Buenos Aires (00:45:36 UTC del 07/12). Transacción `0x0e453ccce999a00b34dbdab2c06857875fa283375e2779311128f6afa5b7dcaa`.
+
+## Portada con Bambu (15/12/2026)
+
+El dueño pidió subir a la página principal a Bambu en su taller, con una animación. La página principal ahora abre con ese video, arriba del drop. Rama `mejora/portada-bambu`: sale de `fase-3/reventa`, que es lo publicado, y no trae el probador nuevo (pull request #4), que sigue esperando la prueba del dueño.
+
+Decisiones del dueño:
+
+- 13/12/2026: el fondo de Bambu es un taller (entre taller, tienda, fondo liso con logos y vitrina).
+- 15/12/2026: Bambu ya es público. Puede estar en el sitio y en GitHub. Hasta ese día valía "no se sube hasta el video 3".
+- 15/12/2026: en la página va como video corto en bucle (entre video, 3D en vivo e imagen fija), y Bambu saluda (entre saludar, quedarse tranquilo y bailar).
+
+Qué se hizo:
+
+- `web/src/components/BambuHero.tsx` y sus estilos (`.bambu…` en `globals.css`). En el celular el video ocupa el ancho de la pantalla; en la computadora, media página, con las palabras al lado.
+- Los archivos están en `web/public/bambu/`: `taller-saludo.webm` (VP9, 712 KB), `taller-saludo.mp4` (H.264, 858 KB) y `taller-saludo.jpg` (la imagen que guarda el lugar, 129 KB). 1080 × 1350, 6 segundos, 24 cuadros por segundo, sin sonido. El último cuadro empalma con el primero.
+- El video arranca solo y en silencio, y tiene un botón para pausar. Quien pidió menos movimiento en su celular ve la imagen quieta, con el botón para reproducir. Si el navegador no lo deja arrancar (un iPhone en ahorro de batería), pasa lo mismo.
+- Palabras, en castellano y en inglés: "PROJECT 001" (como en el arte de Bequer), "BAMBU" y "Nació en una pintura. Ahora vive en el taller de allka." Son una propuesta: las confirma el dueño.
+- Licencia: el repositorio es MIT. Se aclaró en los dos README que Bambu, el arte y los videos son de allka y FGM Labs y no entran en esa licencia. **Necesita la confirmación del dueño y, si quiere dejarlo formal, de un abogado.**
+
+Cómo se hace el video, para repetirlo:
+
+- La escena vive en la computadora del dueño, en Documentos > allka 3D: `JLAG_bambu_digital.blend` (el personaje), `JLAG_bambu_taller.blend` (el personaje en el taller) y `JLAG_bambu_taller_saludo.blend` (con la animación). Los arman tres scripts de la carpeta `scripts` de ahí: `JLAG_bambu_digital.py`, `JLAG_bambu_taller.py` y `JLAG_bambu_saludo.py`. No están en este repositorio.
+- Blender 5.3 con EEVEE saca los 144 cuadros en JPEG con la cámara `Camara_vertical` (unos 4 segundos por cuadro, 10 minutos en total).
+- ffmpeg los une. Los cuadros JPEG vienen en rango completo y con los colores de BT.601; el video sale en BT.709, que es lo que esperan los navegadores:
+
+  ```
+  VF="scale=in_color_matrix=bt601:in_range=full:out_color_matrix=bt709:out_range=tv,format=yuv420p"
+  TAGS="-colorspace bt709 -color_primaries bt709 -color_trc bt709 -color_range tv"
+  ffmpeg -framerate 24 -i JLAG_saludo_%04d.jpg -vf "$VF" $TAGS -c:v libx264 -profile:v high -preset slow -crf 23 -movflags +faststart -an taller-saludo.mp4
+  ffmpeg -framerate 24 -i JLAG_saludo_%04d.jpg -vf "$VF" $TAGS -c:v libvpx-vp9 -crf 32 -b:v 0 -row-mt 1 -deadline good -cpu-used 1 -an taller-saludo.webm
+  ```
+
+- Cuidado: Blender anota en cada cuadro la ruta completa del archivo `.blend`, con el nombre de usuario de la computadora. Los videos no heredan esas notas. La imagen se guarda solo con sus píxeles. El recorrido de prueba comprueba que ninguno de los tres archivos las traiga.
+
+Probado el 15/12/2026: revisión de tipos, las 36 pruebas automáticas, el armado final y `web/tests/portada_walkthrough.py` con Google Chrome (celular, celular con menos movimiento y computadora). El MP4, que es el que usan los iPhone, se reproduce en Chrome.
+
+No se pudo probar: un iPhone de verdad (Safari), un iPhone en ahorro de batería y una conexión lenta de verdad.
+
+Pendiente:
+
+- El dueño lo mira en el celular y da el ok para publicarlo.
+- Las letras del cartel de neón del taller son provisorias: falta el archivo del logo de allka.
+- En el probador (pull request #4) Bambu sigue figurando como "próximamente".
+- Si hace falta, un video ancho para la computadora: hoy se usa el mismo video vertical, al lado de las palabras.
 
 ## Próximos pasos
 
