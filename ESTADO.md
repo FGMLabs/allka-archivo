@@ -618,37 +618,49 @@ Decisiones del dueño:
 
 Qué se hizo:
 
-- `web/src/components/BambuHero.tsx` y sus estilos (`.bambu…` en `globals.css`). En el celular el video ocupa el ancho de la pantalla; en la computadora, media página, con las palabras al lado.
-- Los archivos están en `web/public/bambu/`: `taller-saludo.webm` (VP9, 712 KB), `taller-saludo.mp4` (H.264, 858 KB) y `taller-saludo.jpg` (la imagen que guarda el lugar, 129 KB). 1080 × 1350, 6 segundos, 24 cuadros por segundo, sin sonido. El último cuadro empalma con el primero.
-- El video arranca solo y en silencio, y tiene un botón para pausar. Quien pidió menos movimiento en su celular ve la imagen quieta, con el botón para reproducir. Si el navegador no lo deja arrancar (un iPhone en ahorro de batería), pasa lo mismo.
+- `web/src/components/BambuHero.tsx` y sus estilos (`.bambu…` en `globals.css`). En el celular el video ocupa el ancho de la pantalla; en la computadora, media página, con las palabras al lado. En un celular de costado o una ventana baja, el cuadro se achica para entrar en la pantalla.
+- Los archivos están en `web/public/bambu/`: `taller-saludo.webm` (VP9, 712 KB), `taller-saludo.mp4` (H.264, 858 KB) y `taller-saludo.webp` (la imagen que guarda el lugar, 69 KB). 1080 × 1350, 6 segundos, 24 cuadros por segundo, sin sonido. El último cuadro empalma con el primero.
+- El video arranca solo y en silencio, y tiene un botón para pausar. Quien pidió menos movimiento en su celular ve la imagen quieta, con el botón para reproducir. Si el navegador no lo deja arrancar (un iPhone en ahorro de batería, o el navegador de una billetera), pasa lo mismo.
+- El video se descarga recién cuando va a reproducirse. Quien pidió menos movimiento, o navega sin JavaScript, solo descarga la imagen. En un celular la primera visita suma unos 780 KB (el WebM y la imagen).
+- Si el visitante lo pausa, va a otra página del sitio y vuelve, sigue pausado. Mientras está en otra página, el video no se reproduce escondido.
+- Si no se puede descargar ningún video, queda la imagen y el botón desaparece.
 - Palabras, en castellano y en inglés: "PROJECT 001" (como en el arte de Bequer), "BAMBU" y "Nació en una pintura. Ahora vive en el taller de allka." Son una propuesta: las confirma el dueño.
-- Licencia: el repositorio es MIT. Se aclaró en los dos README que Bambu, el arte y los videos son de allka y FGM Labs y no entran en esa licencia. **Necesita la confirmación del dueño y, si quiere dejarlo formal, de un abogado.**
+- En un celular, la primera pantalla es entera de Bambu: el drop empieza más abajo, al deslizar.
+- Licencia: el código del repositorio es MIT. Los dos README aclaran que Bambu y los archivos de `web/public/bambu/` son de allka y FGM Labs, con todos los derechos reservados, y que no entran en esa licencia. **Necesita la confirmación del dueño y, si quiere dejarlo formal, de un abogado.** Falta saber también de quién son los derechos de la pintura original y del arte digital de Bequer, que aparecen en el taller.
 
 Cómo se hace el video, para repetirlo:
 
 - La escena vive en la computadora del dueño, en Documentos > allka 3D: `JLAG_bambu_digital.blend` (el personaje), `JLAG_bambu_taller.blend` (el personaje en el taller) y `JLAG_bambu_taller_saludo.blend` (con la animación). Los arman tres scripts de la carpeta `scripts` de ahí: `JLAG_bambu_digital.py`, `JLAG_bambu_taller.py` y `JLAG_bambu_saludo.py`. No están en este repositorio.
 - Blender 5.3 con EEVEE saca los 144 cuadros en JPEG con la cámara `Camara_vertical` (unos 4 segundos por cuadro, 10 minutos en total).
-- ffmpeg los une. Los cuadros JPEG vienen en rango completo y con los colores de BT.601; el video sale en BT.709, que es lo que esperan los navegadores:
+- ffmpeg los une. Los cuadros JPEG vienen en rango completo y con los colores de BT.601; el video sale en BT.709, que es lo que esperan los navegadores. Estos son los ajustes con que salieron los archivos publicados:
 
   ```
   VF="scale=in_color_matrix=bt601:in_range=full:out_color_matrix=bt709:out_range=tv,format=yuv420p"
   TAGS="-colorspace bt709 -color_primaries bt709 -color_trc bt709 -color_range tv"
-  ffmpeg -framerate 24 -i JLAG_saludo_%04d.jpg -vf "$VF" $TAGS -c:v libx264 -profile:v high -preset slow -crf 23 -movflags +faststart -an taller-saludo.mp4
+  ffmpeg -framerate 24 -i JLAG_saludo_%04d.jpg -vf "$VF" $TAGS -c:v libx264 -profile:v high -preset veryfast -crf 20 -movflags +faststart -an taller-saludo.mp4
   ffmpeg -framerate 24 -i JLAG_saludo_%04d.jpg -vf "$VF" $TAGS -c:v libvpx-vp9 -crf 32 -b:v 0 -row-mt 1 -deadline good -cpu-used 1 -an taller-saludo.webm
   ```
 
-- Cuidado: Blender anota en cada cuadro la ruta completa del archivo `.blend`, con el nombre de usuario de la computadora. Los videos no heredan esas notas. La imagen se guarda solo con sus píxeles. El recorrido de prueba comprueba que ninguno de los tres archivos las traiga.
+  Con `-preset slow -crf 23` el MP4 pesaría alrededor de un 20% menos, con la misma calidad a la vista; tarda más en armarse. Solo lo usan los navegadores que no reproducen WebM.
+- La imagen es el primer cuadro, guardada en WebP con calidad 80 a partir de sus píxeles (Pillow).
+- Cuidado: Blender anota en cada cuadro la ruta completa del archivo `.blend`, con el nombre de usuario de la computadora. Los videos no heredan esas notas, y la imagen se guarda solo con sus píxeles. El recorrido de prueba comprueba que ninguno de los tres archivos las traiga.
 
-Probado el 15/12/2026: revisión de tipos, las 36 pruebas automáticas, el armado final y `web/tests/portada_walkthrough.py` con Google Chrome (celular, celular con menos movimiento y computadora). El MP4, que es el que usan los iPhone, se reproduce en Chrome.
+Probado el 15/12/2026:
 
-No se pudo probar: un iPhone de verdad (Safari), un iPhone en ahorro de batería y una conexión lenta de verdad.
+- Revisión de tipos, las 36 pruebas automáticas y el armado final.
+- `web/tests/portada_walkthrough.py` con Google Chrome: celular, celular con menos movimiento, celular chico, celular de costado, computadora, sin JavaScript, un navegador que no lo deja arrancar solo, uno que no reproduce WebM (usa el MP4), los videos que no se pueden descargar, y pausar, ir a la reventa y volver.
+- La vista previa de Vercel, en el navegador integrado de la app de Claude (tamaño celular y computadora): elige el WebM, arranca solo y sin sonido, el botón pausa y reproduce, se repite, y el MP4 solo también se reproduce.
+- Una revisión independiente (tester y seguridad), sin fallas graves ni altas. Lo que encontró está corregido arriba, salvo lo que queda en "Pendiente".
+
+No se pudo probar: un iPhone de verdad. Qué archivo elige un iPhone depende de la versión de iOS: los más viejos usan el MP4, y los nuevos pueden elegir cualquiera de los dos. Tampoco el navegador de MetaMask en un iPhone (puede no dejarlo arrancar solo; en ese caso queda la imagen y el botón) ni una conexión lenta de verdad.
 
 Pendiente:
 
-- El dueño lo mira en el celular y da el ok para publicarlo.
+- El dueño lo mira en el celular y da el ok para publicarlo. Si tiene un iPhone a mano, que lo pruebe también ahí.
 - Las letras del cartel de neón del taller son provisorias: falta el archivo del logo de allka.
 - En el probador (pull request #4) Bambu sigue figurando como "próximamente".
 - Si hace falta, un video ancho para la computadora: hoy se usa el mismo video vertical, al lado de las palabras.
+- Los archivos de `web/public/bambu/` se vuelven a pedir en cada visita (el navegador pregunta si cambiaron y el servidor contesta que no). Si se quiere evitar, hay que ponerles la versión en el nombre y guardarlos en caché por un año.
 
 ## Próximos pasos
 

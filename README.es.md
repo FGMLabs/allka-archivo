@@ -84,4 +84,4 @@ El código lo escribe Claude (Anthropic) como equipo técnico, fase por fase, co
 
 El código está bajo la licencia [MIT](LICENSE).
 
-Bambu (el personaje), el arte y los videos de `web/public/bambu/` son de allka y FGM Labs. No forman parte de esa licencia: no se pueden reutilizar sin permiso.
+Bambu (el personaje) y los archivos de `web/public/bambu/` (el video y su imagen) son de allka y FGM Labs, con todos los derechos reservados. No entran en la licencia MIT, que vale solo para el código. No se pueden reutilizar sin permiso por escrito de allka y FGM Labs.
