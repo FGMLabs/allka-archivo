@@ -684,6 +684,7 @@ Idea del dueño: que Bambu atienda la tienda y que los percheros tengan ropa de 
 - En el celular, el taller es más ancho que la pantalla: arranca con Bambu en el medio y se recorre deslizando. En la computadora entra entero.
 - Los datos de las prendas salen de las páginas públicas de allka.com.ar, como en el probador. Se copiaron `web/src/catalog/store.ts`, `web/src/lib/storeFacts.ts` y `web/tests/store.test.mjs` de la rama `mejora/probador-tienda` (pull request #4), sin cambios. No se usa ninguna clave.
 - Lo que falta para la versión de verdad: las prendas del perchero en el render son las genéricas del taller, y Bambu está quieto. Hay que modelar en 3D las prendas reales, poner a Bambu detrás de un mostrador y volver a renderizar en la computadora del dueño. También hay que decidir si esto reemplaza la sección "De la tienda" del probador.
+- Publicada el 15/12/2026, con el ok del dueño: despliegue `dpl_3qNVyWGhtci7oD3CrEFCMkvC5DML` (rama `prueba/tienda-bambu`, commit 5c7bdea) en archivo.allka.com.ar/tienda, con los datos y fotos reales de allka.com.ar. Incluye todo lo publicado antes (portada con el logo). Para volver atrás: `dpl_8zHehWvj1ULNjUaCjyTnBMaz4E5Y`.
 - Revisión independiente antes de publicar (tester y seguridad): sin fallas críticas. Lo que encontró ya está corregido:
   - Las fotos de una prenda se veían recortadas y agrandadas: ahora cada foto es cuadrada y entera, y no pasa de la mitad de la pantalla.
   - Al pasar de la lista a una prenda, la hoja empieza arriba y el foco va a donde está la persona.
