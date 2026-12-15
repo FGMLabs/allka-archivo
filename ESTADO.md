@@ -12,7 +12,7 @@ Bitácora del proyecto: decisiones, avance y pendientes. Se lee al empezar cada 
   - Desplegado en la testnet de Conflux eSpace el 28/11/2026, desde la computadora del dueño, con el código publicado en ConfluxScan y un drop de prueba cargado (ver abajo).
 - Fase 2 en curso (sitio), en la rama `fase-2/sitio`. Hay una primera versión que lee los contratos de la testnet: el drop, la página de cada prenda con la compra en USDT0 y "Mi archivo". Falta que el dueño la pruebe desde el celular (ver "Sitio (Fase 2)").
 - Reventa (Fase 3) adelantada a pedido del dueño. El 05/12/2026 eligió la opción A del consejo sobre el mercado de reventa (regalía para la marca y ofertas de compra por diseño, juntas en un Mercado nuevo) y pidió avanzar con el código y ver cómo quedaría en la página, sin esperar a aprobar la Fase 2. Se hizo en una rama aparte, `fase-3/reventa`, para no mezclarlo con la Fase 2, que sigue pendiente de su prueba. Hecho: el Mercado nuevo con sus tests y dos revisiones independientes (la quinta y la sexta), y la pantalla de reventa del sitio. El 06/12/2026 el dueño desplegó el Mercado nuevo en la testnet y cargó el drop de prueba 2, y la pantalla ya lee ese Mercado. Falta: que el dueño la pruebe desde el celular con dos billeteras (ver "Reventa (Fase 3)").
-- Portada con Bambu (15/12/2026), a pedido del dueño: la página principal abre con un video corto de Bambu saludando desde su taller. Rama `mejora/portada-bambu`, que sale de `fase-3/reventa`. Falta que el dueño la vea en el celular y dé el ok para publicarla (ver "Portada con Bambu").
+- Portada con Bambu (15/12/2026), a pedido del dueño: la página principal abre con un video corto de Bambu saludando desde su taller. Rama `mejora/portada-bambu`, que sale de `fase-3/reventa`. Con el ok del dueño, está publicada en archivo.allka.com.ar desde el 15/12/2026 (ver "Portada con Bambu").
 - Hoja de ruta propuesta el 02/12/2026, a pedido del dueño: [docs/HOJA_DE_RUTA.md](docs/HOJA_DE_RUTA.md). Siete etapas: cerrar lo pendiente, ingreso con mail, reventa, reclamo y panel, pago con tarjeta, seguridad con auditoría y mainnet, y mundo virtual. El dueño respondió "ok" el 02/12/2026, justo después de pasar la Fase 1 a `main`. Se tomó como ok a la dirección propia y al orden propuesto, con el ingreso con mail antes que la reventa. El código de la etapa siguiente espera a que apruebe la Fase 2. El pull request #2 (el sitio) apunta ahora a `main`.
 
 ## Decisiones tomadas
@@ -652,11 +652,13 @@ Probado el 15/12/2026:
 - La vista previa de Vercel, en el navegador integrado de la app de Claude (tamaño celular y computadora): elige el WebM, arranca solo y sin sonido, el botón pausa y reproduce, se repite, y el MP4 solo también se reproduce.
 - Una revisión independiente (tester y seguridad), sin fallas graves ni altas. Lo que encontró está corregido arriba, salvo lo que queda en "Pendiente".
 
+Publicado el 15/12/2026, con el ok del dueño: el despliegue `dpl_8JTLC6u5yBZJRNkezPSDcnHnofcj` (rama `mejora/portada-bambu`, commit d6a9052) atiende archivo.allka.com.ar. Lo que había antes (`fase-3/reventa`, 6460a8b) está dentro de esta rama: lo único nuevo es la portada. Comprobado en el sitio público: la página trae a Bambu, el video arranca solo, el drop lee la red ("EN VENTA · 6 piezas") y la medición sigue puesta. Si hubiera que volver atrás, el despliegue anterior es `dpl_9st8m2a54S6kU5CvVwBLZTA16u5N`. Los pull requests siguen abiertos para que el dueño los una cuando quiera.
+
 No se pudo probar: un iPhone de verdad. Qué archivo elige un iPhone depende de la versión de iOS: los más viejos usan el MP4, y los nuevos pueden elegir cualquiera de los dos. Tampoco el navegador de MetaMask en un iPhone (puede no dejarlo arrancar solo; en ese caso queda la imagen y el botón) ni una conexión lenta de verdad.
 
 Pendiente:
 
-- El dueño lo mira en el celular y da el ok para publicarlo. Si tiene un iPhone a mano, que lo pruebe también ahí.
+- Probarlo en un iPhone de verdad (Safari y el navegador de MetaMask).
 - Las letras del cartel de neón del taller son provisorias: falta el archivo del logo de allka.
 - En el probador (pull request #4) Bambu sigue figurando como "próximamente".
 - Si hace falta, un video ancho para la computadora: hoy se usa el mismo video vertical, al lado de las palabras.
