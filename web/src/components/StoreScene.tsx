@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import {
   dollarsOf,
@@ -29,30 +29,62 @@ const SPOTS: { id: Spot; x: number; y: number }[] = [
 type Sheet = { kind: "rack" } | { kind: "piece"; id: StorePieceId } | { kind: "form" };
 
 /**
- * A test of the virtual store: Bambu's workshop as one picture with things to tap. The rack opens the allka store's
- * garments (each one in detail, with the link to buy it in allka.com.ar), the dress form leads to the Archivo's unique
- * pieces, and Bambu says hello. On a phone the picture is wider than the screen and is moved with a finger.
+ * Bambu's store: his workshop as one picture with things to tap. The rack opens the allka store's garments (each one
+ * in detail, with the link to buy it in allka.com.ar), the dress form leads to the Archivo's unique pieces, and Bambu
+ * says hello. On a phone the picture is wider than the screen and is moved with a finger.
  */
 export function StoreScene({ facts }: { facts: Record<StorePieceId, StoreFacts> }) {
   const { t, language } = useLanguage();
   const scroller = useRef<HTMLDivElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
+  const back = useRef<HTMLButtonElement>(null);
+  const cards = useRef(new Map<StorePieceId, HTMLButtonElement>());
+  const lastPiece = useRef<StorePieceId | null>(null);
+  const moved = useRef(false);
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const [hello, setHello] = useState(false);
-  const [moved, setMoved] = useState(false);
+  const [hint, setHint] = useState(true);
   const [wider, setWider] = useState(true);
 
-  // On a phone, start with Bambu in the middle of the screen. On a computer the whole workshop fits.
+  // On a phone, start with Bambu in the middle of the screen; on a computer the whole workshop fits. Worked out again
+  // when the screen turns or the window changes size, until the visitor has moved the picture themselves.
   useLayoutEffect(() => {
     const box = scroller.current;
     if (!box) return;
-    box.scrollLeft = (box.scrollWidth - box.clientWidth) / 2;
-    setWider(box.scrollWidth > box.clientWidth + 1);
+    const fit = () => {
+      setWider(box.scrollWidth > box.clientWidth + 1);
+      if (!moved.current) box.scrollLeft = (box.scrollWidth - box.clientWidth) / 2;
+    };
+    fit();
+    const watcher = new ResizeObserver(fit);
+    watcher.observe(box);
+    return () => watcher.disconnect();
   }, []);
 
+  // Next keeps this page in the document, hidden, while the visitor is on another one. An open sheet would still be
+  // there (and could block the page on some phones), so it is closed on the way out.
+  useLayoutEffect(() => {
+    const box = dialog.current;
+    return () => {
+      if (box?.open) box.close();
+    };
+  }, []);
+
+  // When the sheet changes from the rack to a garment and back, the focus goes to where the visitor now is.
+  useEffect(() => {
+    if (sheet?.kind === "piece") back.current?.focus();
+    else if (sheet?.kind === "rack" && lastPiece.current) cards.current.get(lastPiece.current)?.focus();
+  }, [sheet]);
+
+  function touched() {
+    moved.current = true;
+    setHint(false);
+  }
+
   function open(next: Sheet) {
+    lastPiece.current = null;
     setSheet(next);
-    setMoved(true);
+    touched();
     const box = dialog.current;
     if (box && !box.open) box.showModal();
   }
@@ -60,18 +92,24 @@ export function StoreScene({ facts }: { facts: Record<StorePieceId, StoreFacts> 
   function tap(spot: Spot) {
     if (spot === "bambu") {
       setHello((shown) => !shown);
-      setMoved(true);
+      touched();
     } else {
       open(spot === "rack" ? { kind: "rack" } : { kind: "form" });
     }
   }
 
-  const pesos = new Intl.NumberFormat(language === "es" ? "es-AR" : "en-US");
+  function showPiece(id: StorePieceId) {
+    lastPiece.current = id;
+    setSheet({ kind: "piece", id });
+  }
+
+  const number = new Intl.NumberFormat(language === "es" ? "es-AR" : "en-US");
   const piece = sheet?.kind === "piece" ? facts[sheet.id] ?? STORE_PIECES[sheet.id].fallback : undefined;
+  const photos = piece ? [...new Set(piece.photos)] : [];
 
   return (
     <section className="tienda" aria-labelledby="tienda-title">
-      <div className="tienda-scroll" ref={scroller} onPointerDown={() => setMoved(true)} onWheel={() => setMoved(true)}>
+      <div className="tienda-scroll" ref={scroller} onPointerDown={touched} onWheel={touched}>
         <div className="tienda-scene">
           <img src="/tienda/taller.webp" alt={t("tiendaScene")} width={1920} height={1080} draggable={false} />
           {SPOTS.map((spot) => (
@@ -91,13 +129,17 @@ export function StoreScene({ facts }: { facts: Record<StorePieceId, StoreFacts> 
             </button>
           ))}
           {hello && (
-            <p className="tienda-bubble" role="status">
+            <p className="tienda-bubble" aria-hidden="true">
               {t("tiendaHello")}
             </p>
           )}
-          {!moved && <span className="tienda-hint">{t(wider ? "tiendaHint" : "tiendaHintWide")}</span>}
+          {hint && <span className="tienda-hint">{t(wider ? "tiendaHint" : "tiendaHintWide")}</span>}
         </div>
       </div>
+      {/* Always in the page, so screen readers say Bambu's hello when it appears. */}
+      <p className="sr-only" role="status">
+        {hello ? t("tiendaHello") : ""}
+      </p>
 
       <div className="section tienda-text">
         <h1 id="tienda-title" className="display" style={{ margin: 0, fontSize: 32 }}>
@@ -120,7 +162,7 @@ export function StoreScene({ facts }: { facts: Record<StorePieceId, StoreFacts> 
       >
         <div className="tienda-sheet-head">
           {sheet?.kind === "piece" ? (
-            <button type="button" className="tienda-icon" onClick={() => setSheet({ kind: "rack" })} aria-label={t("tiendaBack")}>
+            <button ref={back} type="button" className="tienda-icon" onClick={() => setSheet({ kind: "rack" })} aria-label={t("tiendaBack")}>
               ←
             </button>
           ) : (
@@ -134,7 +176,8 @@ export function StoreScene({ facts }: { facts: Record<StorePieceId, StoreFacts> 
           </button>
         </div>
 
-        <div className="tienda-sheet-body">
+        {/* A new body for each view, so it starts at the top. */}
+        <div className="tienda-sheet-body" key={sheet?.kind === "piece" ? sheet.id : sheet?.kind ?? "none"}>
           {sheet?.kind === "rack" && (
             <>
               <p className="soft" style={{ margin: 0 }}>
@@ -145,7 +188,16 @@ export function StoreScene({ facts }: { facts: Record<StorePieceId, StoreFacts> 
                   const shown = facts[id] ?? STORE_PIECES[id].fallback;
                   const photo = shown.photos[0];
                   return (
-                    <button key={id} type="button" className="tienda-card" onClick={() => setSheet({ kind: "piece", id })}>
+                    <button
+                      key={id}
+                      ref={(node) => {
+                        if (node) cards.current.set(id, node);
+                        else cards.current.delete(id);
+                      }}
+                      type="button"
+                      className="tienda-card"
+                      onClick={() => showPiece(id)}
+                    >
                       <span className="tienda-card-photo">
                         {photo && <img src={smallPhoto(photo)} alt="" loading="lazy" decoding="async" />}
                       </span>
@@ -161,7 +213,7 @@ export function StoreScene({ facts }: { facts: Record<StorePieceId, StoreFacts> 
           {sheet?.kind === "piece" && piece && (
             <>
               <div className="tienda-gallery">
-                {piece.photos.map((photo, index) => (
+                {photos.map((photo, index) => (
                   <img
                     key={photo}
                     src={photo}
@@ -173,8 +225,8 @@ export function StoreScene({ facts }: { facts: Record<StorePieceId, StoreFacts> 
               </div>
               <div className="row" style={{ alignItems: "baseline" }}>
                 <strong style={{ fontSize: 20 }}>US$ {dollarsOf(piece.pricePesos)}</strong>
-                <span className="small muted">
-                  $ {pesos.format(piece.pricePesos)} {t("tiendaInStore")}
+                <span className="small muted tienda-pesos">
+                  {t("tiendaPesos")} {number.format(piece.pricePesos)} {t("tiendaInStore")}
                 </span>
               </div>
               {!piece.inStock && <span className="small">{t("tiendaOut")}</span>}

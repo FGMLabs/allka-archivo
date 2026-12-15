@@ -684,7 +684,12 @@ Idea del dueño: que Bambu atienda la tienda y que los percheros tengan ropa de 
 - En el celular, el taller es más ancho que la pantalla: arranca con Bambu en el medio y se recorre deslizando. En la computadora entra entero.
 - Los datos de las prendas salen de las páginas públicas de allka.com.ar, como en el probador. Se copiaron `web/src/catalog/store.ts`, `web/src/lib/storeFacts.ts` y `web/tests/store.test.mjs` de la rama `mejora/probador-tienda` (pull request #4), sin cambios. No se usa ninguna clave.
 - Lo que falta para la versión de verdad: las prendas del perchero en el render son las genéricas del taller, y Bambu está quieto. Hay que modelar en 3D las prendas reales, poner a Bambu detrás de un mostrador y volver a renderizar en la computadora del dueño. También hay que decidir si esto reemplaza la sección "De la tienda" del probador.
-- Probado: revisión de tipos, las 53 pruebas automáticas, el armado, `web/tests/tienda_walkthrough.py` (celular y computadora) y `web/tests/portada_walkthrough.py` (que ahora también recorre el botón de la portada hasta la tienda). Las fotos de la tienda no se pudieron ver en la computadora de prueba, que no llega a allka.com.ar. Sí se ven desde el celular.
+- Revisión independiente antes de publicar (tester y seguridad): sin fallas críticas. Lo que encontró ya está corregido:
+  - Las fotos de una prenda se veían recortadas y agrandadas: ahora cada foto es cuadrada y entera, y no pasa de la mitad de la pantalla.
+  - Al pasar de la lista a una prenda, la hoja empieza arriba y el foco va a donde está la persona.
+  - Si alguien se va de la tienda con la hoja abierta, la hoja se cierra. Next guarda la página escondida, y en algunos iPhone una hoja abierta podía trabar la portada.
+  - Otros arreglos: el aviso entra en un celular chico; el taller se vuelve a centrar si se gira el celular; la página de atrás no se mueve con la hoja abierta; un lector de pantalla anuncia el saludo de Bambu; en inglés los pesos dicen ARS; no se repiten fotos.
+- Probado: revisión de tipos, las 53 pruebas automáticas, el armado, `web/tests/tienda_walkthrough.py` y `web/tests/portada_walkthrough.py`, que ahora también recorre el botón de la portada hasta la tienda. La tienda se probó en celular, celular chico, celular de costado y computadora; las fotos de la tienda se reemplazan por cuadrados de prueba. También se probó irse a la portada con la hoja abierta y volver. Las fotos de la tienda no se pudieron ver en la computadora de prueba, que no llega a allka.com.ar. Sí se ven desde el celular.
 
 ## Próximos pasos
 

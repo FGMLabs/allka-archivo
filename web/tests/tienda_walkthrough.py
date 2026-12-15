@@ -5,11 +5,12 @@ store, the dress form leads to the Archivo's pieces, Bambu says hello, and the s
 key and a tap outside it.
 
 Needs: the site built and running on port 3200 (npm run build && npx next start -p 3200), Python with Playwright and
-Google Chrome. No wallet and no chain. The store's photos come from its image server; if this machine cannot reach it,
-they are left blank and nothing here depends on them.
+Google Chrome. No wallet and no chain. The store's image server is answered here with square stand-in pictures, so the
+check does not depend on reaching it and still sees how real photos are laid out.
 Run: python3 web/tests/tienda_walkthrough.py   (screenshots go to SHOTS, by default /tmp/allka-shots)
 """
 import os
+import re
 import sys
 from playwright.sync_api import sync_playwright
 
@@ -27,18 +28,49 @@ def check(what, ok, detail=""):
 
 
 def is_open(page):
-    return page.evaluate("() => document.querySelector('.tienda-sheet').open")
+    return page.evaluate("() => !!document.querySelector('.tienda-sheet')?.open")
+
+
+def square(size):
+    return (f"<svg xmlns='http://www.w3.org/2000/svg' width='{size}' height='{size}'>"
+            f"<rect width='{size}' height='{size}' fill='#777'/></svg>")
+
+
+def phone(browser, width=390, height=844):
+    context = browser.new_context(viewport={"width": width, "height": height}, device_scale_factor=2, is_mobile=True,
+                                  has_touch=True, locale="es-AR")
+    # The store's photos: square, 480 or 1024 pixels, as its image server keeps them.
+    context.route("https://acdn-us.mitiendanube.com/**", lambda route: route.fulfill(
+        status=200, content_type="image/svg+xml", body=square(480 if "-480-0." in route.request.url else 1024)))
+    return context
+
+
+def watch(page):
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.on("console", lambda m: m.type == "error" and "Failed to load resource" not in m.text and errors.append(m.text))
+    return errors
+
+
+def gallery_ok(page):
+    """Every photo of a garment is square, whole, no wider than the sheet and no taller than half the screen."""
+    return page.evaluate("""() => {
+        const box = document.querySelector('.tienda-gallery').getBoundingClientRect();
+        return [...document.querySelectorAll('.tienda-gallery img')].map(img => {
+            const r = img.getBoundingClientRect();
+            return { w: Math.round(r.width), h: Math.round(r.height), boxW: Math.round(box.width), view: innerHeight,
+                     loaded: img.naturalWidth > 0 };
+        });
+    }""")
 
 
 with sync_playwright() as p:
     browser = p.chromium.launch(executable_path=CHROME, headless=True)
 
     # ---------- a phone ----------
-    context = browser.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, is_mobile=True,
-                                  has_touch=True, locale="es-AR")
+    context = phone(browser)
     page = context.new_page()
-    errors = []
-    page.on("pageerror", lambda e: errors.append(str(e)))
+    errors = watch(page)
     page.goto(SITE + "/tienda", wait_until="load")
     page.wait_for_timeout(500)
     start = page.evaluate("""() => {
@@ -67,18 +99,35 @@ with sync_playwright() as p:
     check("the rack opens allka's garments", is_open(page) and cards.count() == 5, str(cards.count()))
     check("each garment shows its price in dollars", all("US$" in cards.nth(i).inner_text() for i in range(cards.count())))
     page.screenshot(path=os.path.join(SHOTS, "tienda-perchero.png"))
+    first_name = cards.first.locator(".small").inner_text()
+    page.evaluate("() => document.querySelector('.tienda-sheet-body').scrollTop = 9999")
+    cards.nth(3).tap()
+    page.wait_for_timeout(300)
+    check("a garment further down opens at the top of the sheet",
+          page.evaluate("() => document.querySelector('.tienda-sheet-body').scrollTop") == 0)
+    check("and the focus goes to the arrow back", page.evaluate("() => document.activeElement?.getAttribute('aria-label')") == "Volver al perchero")
+    page.locator(".tienda-sheet-head .tienda-icon").first.tap()
+    page.wait_for_timeout(200)
+    check("the arrow goes back to the rack, with the focus on that garment",
+          page.locator(".tienda-card").count() == 5 and page.evaluate(
+              "() => document.activeElement === document.querySelectorAll('.tienda-card')[3]"))
     cards.first.tap()
+    page.wait_for_timeout(500)
     buy = page.locator(".tienda-sheet a.btn")
     href = buy.get_attribute("href") or ""
     check("a garment opens in detail, with its link to the store",
-          page.locator("#tienda-sheet-title").inner_text() == 'REMERA "BRB"'
+          page.locator("#tienda-sheet-title").inner_text() == first_name
           and href.startswith("https://allka.com.ar/productos/") and "utm_medium=tienda" in href, href)
     check("the store opens in another tab, without access to this page",
           buy.get_attribute("target") == "_blank" and "noopener" in (buy.get_attribute("rel") or ""))
-    check("the price in pesos is there too", "$ 38.200" in page.locator(".tienda-sheet-body").inner_text())
+    check("the price in pesos is there too", bool(re.search(r"\$ [\d.]+ en allka\.com\.ar", page.locator(".tienda-pesos").inner_text())),
+          page.locator(".tienda-pesos").inner_text())
+    shots = gallery_ok(page)
+    check("its photos are whole and square, and fit the sheet",
+          shots and all(g["loaded"] and abs(g["w"] - g["h"]) <= 1 and g["w"] <= g["boxW"] and g["h"] <= g["view"] * 0.55 for g in shots),
+          str(shots[:3]))
     page.screenshot(path=os.path.join(SHOTS, "tienda-prenda.png"))
     page.locator(".tienda-sheet-head .tienda-icon").first.tap()
-    check("the arrow goes back to the rack", page.locator(".tienda-card").count() == 5)
     page.keyboard.press("Escape")
     page.wait_for_timeout(200)
     check("Escape closes the sheet", not is_open(page))
@@ -87,7 +136,8 @@ with sync_playwright() as p:
     page.wait_for_timeout(300)
     link = page.locator(".tienda-sheet a.btn")
     check("the dress form leads to the Archivo's pieces", is_open(page) and link.get_attribute("href") == "/#piezas")
-    page.mouse.click(195, 140)  # the dark area above the sheet
+    top = page.evaluate("() => document.querySelector('.tienda-sheet').getBoundingClientRect().top")
+    page.mouse.click(195, max(5, top - 30))  # the dark area above the sheet
     page.wait_for_timeout(200)
     check("a tap outside the sheet closes it", not is_open(page))
     page.locator(".tienda-spot").nth(0).tap()
@@ -97,8 +147,51 @@ with sync_playwright() as p:
 
     page.locator(".lang").first.tap()
     check("in English", page.locator("#tienda-title").inner_text().upper() == "BAMBU'S STORE")
+    page.locator(".tienda-spot").nth(2).tap()
+    page.locator(".tienda-card").first.tap()
+    check("in English the pesos say ARS", page.locator(".tienda-pesos").inner_text().startswith("ARS "))
+    page.keyboard.press("Escape")
     check("no errors in the page", not errors, str(errors[:3]))
     context.close()
+
+    # ---------- leaving the store with the sheet open, and coming back ----------
+    context = phone(browser)
+    page = context.new_page()
+    errors = watch(page)
+    page.goto(SITE + "/", wait_until="load")
+    page.locator(".bambu-store").tap()
+    page.wait_for_url("**/tienda")
+    page.locator(".tienda-spot").nth(2).tap()
+    page.wait_for_timeout(300)
+    page.go_back()
+    page.wait_for_url(SITE + "/")
+    page.wait_for_timeout(500)
+    check("going back home with the sheet open leaves no sheet open behind", not is_open(page))
+    page.locator(".bambu-store").tap()
+    page.wait_for_url("**/tienda")
+    page.wait_for_timeout(300)
+    check("and the store comes back with its sheet closed", not is_open(page))
+    check("no errors in the page", not errors, str(errors[:3]))
+    context.close()
+
+    # ---------- a small phone and a phone turned sideways ----------
+    for width, height in ((320, 568), (844, 390)):
+        context = phone(browser, width, height)
+        page = context.new_page()
+        page.goto(SITE + "/tienda", wait_until="load")
+        page.wait_for_timeout(400)
+        hint = page.evaluate("() => { const r = document.querySelector('.tienda-hint').getBoundingClientRect(); return [r.left, r.right]; }")
+        check(f"at {width}x{height} the hint fits on the screen", hint[0] >= 0 and hint[1] <= width, str(hint))
+        check(f"at {width}x{height} the page is not wider than the screen", page.evaluate("() => document.documentElement.scrollWidth") <= width)
+        page.locator(".tienda-spot").nth(2).tap()
+        page.locator(".tienda-card").first.tap()
+        page.wait_for_timeout(400)
+        shots = gallery_ok(page)
+        check(f"at {width}x{height} a garment's photos are whole and square, and fit",
+              shots and all(g["loaded"] and abs(g["w"] - g["h"]) <= 1 and g["w"] <= g["boxW"] and g["h"] <= g["view"] * 0.55 for g in shots),
+              str(shots[:2]))
+        page.screenshot(path=os.path.join(SHOTS, f"tienda-prenda-{width}x{height}.png"))
+        context.close()
 
     # ---------- a computer ----------
     context = browser.new_context(viewport={"width": 1280, "height": 800}, locale="es-AR")
