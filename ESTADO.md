@@ -619,9 +619,9 @@ Decisiones del dueño:
 Qué se hizo:
 
 - `web/src/components/BambuHero.tsx` y sus estilos (`.bambu…` en `globals.css`). En el celular el video ocupa el ancho de la pantalla; en la computadora, media página, con las palabras al lado. En un celular de costado o una ventana baja, el cuadro se achica para entrar en la pantalla.
-- Los archivos están en `web/public/bambu/`: `taller-saludo.webm` (VP9, 712 KB), `taller-saludo.mp4` (H.264, 858 KB) y `taller-saludo.webp` (la imagen que guarda el lugar, 69 KB). 1080 × 1350, 6 segundos, 24 cuadros por segundo, sin sonido. El último cuadro empalma con el primero.
+- Los archivos están en `web/public/bambu/`: `taller-saludo.webm` (VP9, 689 KB), `taller-saludo.mp4` (H.264, 840 KB) y `taller-saludo.webp` (la imagen que guarda el lugar, 69 KB). 1080 × 1350, 6 segundos, 24 cuadros por segundo, sin sonido. El último cuadro empalma con el primero.
 - El video arranca solo y en silencio, y tiene un botón para pausar. Quien pidió menos movimiento en su celular ve la imagen quieta, con el botón para reproducir. Si el navegador no lo deja arrancar (un iPhone en ahorro de batería, o el navegador de una billetera), pasa lo mismo.
-- El video se descarga recién cuando va a reproducirse. Quien pidió menos movimiento, o navega sin JavaScript, solo descarga la imagen. En un celular la primera visita suma unos 780 KB (el WebM y la imagen).
+- El video se descarga recién cuando va a reproducirse. Quien pidió menos movimiento, o navega sin JavaScript, solo descarga la imagen. En un celular la primera visita suma unos 760 KB (el WebM y la imagen).
 - Si el visitante lo pausa, va a otra página del sitio y vuelve, sigue pausado. Mientras está en otra página, el video no se reproduce escondido.
 - Si no se puede descargar ningún video, queda la imagen y el botón desaparece.
 - Palabras, en castellano y en inglés: "PROJECT 001" (como en el arte de Bequer), "BAMBU" y "Nació en una pintura. Ahora vive en el taller de allka." Son una propuesta: las confirma el dueño.
@@ -643,6 +643,13 @@ Cómo se hace el video, para repetirlo:
 
   Con `-preset slow -crf 23` el MP4 pesaría alrededor de un 20% menos, con la misma calidad a la vista; tarda más en armarse. Solo lo usan los navegadores que no reproducen WebM.
 - La imagen es el primer cuadro, guardada en WebP con calidad 80 a partir de sus píxeles (Pillow).
+- El logo de allka en el cartel (15/12/2026). El dueño mandó el logo (un PNG de 220 × 220) cuando los 144 cuadros ya estaban hechos con letras provisorias, y su computadora con Blender no estaba conectada. Así que no se volvió a renderizar todo:
+  - El cartel no se mueve en todo el video y Bambu nunca pasa por delante. Por eso se arregla una vez y se pega igual en los 144 cuadros.
+  - Se sacaron del PNG los contornos del logo (uno de afuera y tres huecos), y se armaron como tubos de neón con el mismo material, el mismo grosor y en el mismo lugar que las letras (1,02 m de ancho).
+  - Se renderizaron solo esos tubos, desde la misma cámara, en Cycles. Para comprobar, también se renderizaron las letras viejas: caen en el mismo lugar del cuadro original y con el mismo color.
+  - En la placa se borraron las letras viejas (se rellenó con el degradé de la propia placa) y encima se pusieron los tubos del logo.
+  - El script que pone el logo en la escena de Blender es `JLAG_bambu_cartel_logo.py`, y los contornos están en `JLAG_logo_allka.json`. Se le mandaron al dueño por el chat. Falta copiarlos a la carpeta scripts de allka 3D, en su computadora, para que el próximo render ya salga con el logo.
+  - Como ahora los cuadros salen en PNG (RGB) y no en JPEG, el filtro de ffmpeg queda `scale=out_color_matrix=bt709:out_range=tv,format=yuv420p`, con los mismos ajustes de VP9 y H.264. Los colores quedaron más cerca de los cuadros originales que en la primera versión.
 - Cuidado: Blender anota en cada cuadro la ruta completa del archivo `.blend`, con el nombre de usuario de la computadora. Los videos no heredan esas notas, y la imagen se guarda solo con sus píxeles. El recorrido de prueba comprueba que ninguno de los tres archivos las traiga.
 
 Probado el 15/12/2026:
@@ -659,8 +666,8 @@ No se pudo probar: un iPhone de verdad. Qué archivo elige un iPhone depende de 
 Pendiente:
 
 - Probarlo en un iPhone de verdad (Safari y el navegador de MetaMask).
-- Las letras del cartel de neón del taller son provisorias: falta el archivo del logo de allka.
 - En el probador (pull request #4) Bambu sigue figurando como "próximamente".
+- Cuando la computadora del dueño esté conectada: copiar `JLAG_bambu_cartel_logo.py` y `JLAG_logo_allka.json` a Documentos > allka 3D > scripts y correrlo en `JLAG_bambu_taller_saludo.blend`.
 - Si hace falta, un video ancho para la computadora: hoy se usa el mismo video vertical, al lado de las palabras.
 - Los archivos de `web/public/bambu/` se vuelven a pedir en cada visita (el navegador pregunta si cambiaron y el servidor contesta que no). Si se quiere evitar, hay que ponerles la versión en el nombre y guardarlos en caché por un año.
 
