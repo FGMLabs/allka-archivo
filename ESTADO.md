@@ -608,6 +608,8 @@ Lo hizo el dueño desde su computadora con Windows, con los pasos de [docs/DESPL
 
 ## Portada con Bambu (15/12/2026)
 
+**Reemplazada el mismo día por la tienda de Bambu** (ver "Prueba de la tienda virtual"): el dueño eligió que la portada abra con el taller para tocar en lugar del video. Los archivos del video ya no están en el sitio; quedan en la historia del repositorio y en la computadora del dueño. Lo que sigue describe cómo era y cómo se hizo el video, por si se vuelve a usar.
+
 El dueño pidió subir a la página principal a Bambu en su taller, con una animación. La página principal ahora abre con ese video, arriba del drop. Rama `mejora/portada-bambu`: sale de `fase-3/reventa`, que es lo publicado, y no trae el probador nuevo (pull request #4), que sigue esperando la prueba del dueño.
 
 Decisiones del dueño:
@@ -684,7 +686,8 @@ Idea del dueño: que Bambu atienda la tienda y que los percheros tengan ropa de 
 - En el celular, el taller es más ancho que la pantalla: arranca con Bambu en el medio y se recorre deslizando. En la computadora entra entero.
 - Los datos de las prendas salen de las páginas públicas de allka.com.ar, como en el probador. Se copiaron `web/src/catalog/store.ts`, `web/src/lib/storeFacts.ts` y `web/tests/store.test.mjs` de la rama `mejora/probador-tienda` (pull request #4), sin cambios. No se usa ninguna clave.
 - Lo que falta para la versión de verdad: las prendas del perchero en el render son las genéricas del taller, y Bambu está quieto. Hay que modelar en 3D las prendas reales, poner a Bambu detrás de un mostrador y volver a renderizar en la computadora del dueño. También hay que decidir si esto reemplaza la sección "De la tienda" del probador.
-- Publicada el 15/12/2026, con el ok del dueño: despliegue `dpl_3qNVyWGhtci7oD3CrEFCMkvC5DML` (rama `prueba/tienda-bambu`, commit 5c7bdea) en archivo.allka.com.ar/tienda, con los datos y fotos reales de allka.com.ar. Incluye todo lo publicado antes (portada con el logo). Para volver atrás: `dpl_8zHehWvj1ULNjUaCjyTnBMaz4E5Y`.
+- 15/12/2026, más tarde: el dueño pidió que la tienda no esté en /tienda sino en la página principal, y eligió que reemplace al video de Bambu saludando. La portada abre ahora con el taller para tocar (arriba del drop), con "PROJECT 001" y "LA TIENDA DE BAMBU" debajo. La dirección /tienda lleva a la portada (redirección temporal). Se sacaron el video, su componente y sus textos. El próximo paso que el dueño aceptó: renderizar en su computadora el taller ancho con Bambu saludando, para que se mueva dentro de la tienda.
+- Antes, ese mismo día, había quedado publicada en /tienda, con el ok del dueño: despliegue `dpl_3qNVyWGhtci7oD3CrEFCMkvC5DML` (rama `prueba/tienda-bambu`, commit 5c7bdea) en archivo.allka.com.ar/tienda, con los datos y fotos reales de allka.com.ar. Incluye todo lo publicado antes (portada con el logo). Para volver atrás: `dpl_8zHehWvj1ULNjUaCjyTnBMaz4E5Y`.
 - Revisión independiente antes de publicar (tester y seguridad): sin fallas críticas. Lo que encontró ya está corregido:
   - Las fotos de una prenda se veían recortadas y agrandadas: ahora cada foto es cuadrada y entera, y no pasa de la mitad de la pantalla.
   - Al pasar de la lista a una prenda, la hoja empieza arriba y el foco va a donde está la persona.

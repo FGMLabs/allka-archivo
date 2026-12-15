@@ -142,9 +142,10 @@ export function StoreScene({ facts }: { facts: Record<StorePieceId, StoreFacts> 
       </p>
 
       <div className="section tienda-text">
-        <h1 id="tienda-title" className="display" style={{ margin: 0, fontSize: 32 }}>
+        <span className="small muted">{t("bambuEyebrow")}</span>
+        <h2 id="tienda-title" className="display" style={{ margin: 0, fontSize: 32 }}>
           {t("tiendaTitle")}
-        </h1>
+        </h2>
         <p className="soft" style={{ margin: 0 }}>
           {t("tiendaIntro")}
         </p>

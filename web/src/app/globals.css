@@ -51,25 +51,6 @@ button { font: inherit; }
 @media (min-width: 760px) { .hero h1 { font-size: 132px; } }
 .status { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--ink-3); }
 
-/* Portada: Bambu waving from the workshop, above the drop. The frame keeps the video's shape (4:5) from the first
-   paint, so nothing below it jumps when the file arrives. */
-.bambu { display: grid; grid-template-columns: minmax(0, 1fr); border-bottom: 1px solid var(--line); }
-.bambu-frame { position: relative; aspect-ratio: 4 / 5; width: 100%; justify-self: center; background: #81696d; overflow: hidden;
-  /* A phone turned sideways or a short window: the whole frame fits on the screen, centered. */
-  max-width: max(240px, calc((100vh - 120px) * 0.8)); max-width: max(240px, calc((100svh - 120px) * 0.8)); }
-.bambu-frame video { display: block; width: 100%; height: 100%; object-fit: cover; }
-.bambu-toggle { position: absolute; right: 12px; bottom: 12px; width: 44px; height: 44px; display: grid; place-items: center;
-  border: 1px solid rgba(255, 255, 255, 0.75); background: rgba(0, 0, 0, 0.6); color: var(--ink); cursor: pointer; padding: 0; }
-.bambu-toggle:hover { background: rgba(0, 0, 0, 0.85); }
-.bambu-text { padding: 20px 20px 26px; display: flex; flex-direction: column; gap: 10px; }
-.bambu-text p { margin: 0; }
-.bambu-name { font-size: 72px; line-height: 0.85; }
-.bambu-store { align-self: flex-start; margin-top: 6px; }
-@media (min-width: 860px) {
-  .bambu { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .bambu-text { order: -1; justify-content: flex-end; padding: 40px 32px 40px 20px; border-right: 1px solid var(--line); }
-  .bambu-name { font-size: clamp(96px, 12vw, 132px); }
-}
 .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ink); display: inline-block; }
 .dot-hollow { background: none; border: 1px solid var(--ink); }
 

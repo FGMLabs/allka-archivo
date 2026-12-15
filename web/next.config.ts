@@ -8,6 +8,10 @@ const nextConfig: NextConfig = {
   // The site lives in web/ inside the contracts repository, which has its own package-lock.json: the site's root is this folder.
   turbopack: { root: path.resolve(import.meta.dirname) },
   poweredByHeader: false,
+  // Bambu's store had its own page for an hour on 15/12/2026; it now opens the home page.
+  redirects() {
+    return [{ source: "/tienda", destination: "/", permanent: false }];
+  },
   headers() {
     return [
       {

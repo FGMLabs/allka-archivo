@@ -1,8 +1,9 @@
 """
-Walks through the virtual store (/tienda) the way a phone and a computer see it: the workshop starts with
-Bambu in the middle, the dots can be tapped, the rack opens allka's garments and each one in detail with its link to the
-store, the dress form leads to the Archivo's pieces, Bambu says hello, and the sheet closes with its button, the Escape
-key and a tap outside it.
+Walks through Bambu's store, at the top of the home page, the way a phone and a computer see it: the workshop starts
+with Bambu in the middle, the dots can be tapped, the rack opens allka's garments and each one in detail with its link to
+the store, the dress form leads to the Archivo's pieces, Bambu says hello, and the sheet closes with its button, the
+Escape key and a tap outside it. Also: the old address /tienda leads home, and the workshop's picture carries no notes
+from the computer it was made on.
 
 Needs: the site built and running on port 3200 (npm run build && npx next start -p 3200), Python with Playwright and
 Google Chrome. No wallet and no chain. The store's image server is answered here with square stand-in pictures, so the
@@ -71,7 +72,7 @@ with sync_playwright() as p:
     context = phone(browser)
     page = context.new_page()
     errors = watch(page)
-    page.goto(SITE + "/tienda", wait_until="load")
+    page.goto(SITE + "/", wait_until="load")
     page.wait_for_timeout(500)
     start = page.evaluate("""() => {
         const box = document.querySelector('.tienda-scroll');
@@ -154,31 +155,44 @@ with sync_playwright() as p:
     check("no errors in the page", not errors, str(errors[:3]))
     context.close()
 
-    # ---------- leaving the store with the sheet open, and coming back ----------
+    # ---------- leaving the home page with the sheet open, and coming back ----------
     context = phone(browser)
     page = context.new_page()
     errors = watch(page)
-    page.goto(SITE + "/", wait_until="load")
-    page.locator(".bambu-store").tap()
-    page.wait_for_url("**/tienda")
+    page.goto(SITE + "/reventa", wait_until="load")
+    page.locator("a.logo").tap()
+    page.wait_for_url(SITE + "/")
     page.locator(".tienda-spot").nth(2).tap()
     page.wait_for_timeout(300)
     page.go_back()
-    page.wait_for_url(SITE + "/")
+    page.wait_for_url("**/reventa")
     page.wait_for_timeout(500)
-    check("going back home with the sheet open leaves no sheet open behind", not is_open(page))
-    page.locator(".bambu-store").tap()
-    page.wait_for_url("**/tienda")
+    check("going back with the sheet open leaves no sheet open behind",
+          page.evaluate("() => !document.querySelector('dialog[open]')"))
+    page.go_forward()
+    page.wait_for_url(SITE + "/")
     page.wait_for_timeout(300)
     check("and the store comes back with its sheet closed", not is_open(page))
     check("no errors in the page", not errors, str(errors[:3]))
+
+    answer = context.request.get(SITE + "/tienda", max_redirects=0)
+    check("the old address /tienda leads to the home page",
+          answer.status in (307, 308) and answer.headers.get("location") in ("/", SITE + "/"), f"{answer.status} {answer.headers.get('location')}")
+    body = context.request.get(SITE + "/tienda/taller.webp").body()
+    chunks, i = [], 12
+    while i + 8 <= len(body):
+        size = int.from_bytes(body[i + 4:i + 8], "little")
+        chunks.append(body[i:i + 4].decode("latin-1"))
+        i += 8 + size + (size & 1)
+    check("the workshop's picture is only a picture (no EXIF, XMP or colour notes)",
+          body[:4] == b"RIFF" and chunks and all(c in ("VP8 ", "VP8L", "VP8X") for c in chunks), str(chunks))
     context.close()
 
     # ---------- a small phone and a phone turned sideways ----------
     for width, height in ((320, 568), (844, 390)):
         context = phone(browser, width, height)
         page = context.new_page()
-        page.goto(SITE + "/tienda", wait_until="load")
+        page.goto(SITE + "/", wait_until="load")
         page.wait_for_timeout(400)
         hint = page.evaluate("() => { const r = document.querySelector('.tienda-hint').getBoundingClientRect(); return [r.left, r.right]; }")
         check(f"at {width}x{height} the hint fits on the screen", hint[0] >= 0 and hint[1] <= width, str(hint))
@@ -196,7 +210,7 @@ with sync_playwright() as p:
     # ---------- a computer ----------
     context = browser.new_context(viewport={"width": 1280, "height": 800}, locale="es-AR")
     page = context.new_page()
-    page.goto(SITE + "/tienda", wait_until="load")
+    page.goto(SITE + "/", wait_until="load")
     page.wait_for_timeout(500)
     wide = page.evaluate("() => { const b = document.querySelector('.tienda-scroll'); return [b.scrollWidth, b.clientWidth]; }")
     check("on a computer the whole workshop fits", wide[0] <= wide[1], str(wide))
