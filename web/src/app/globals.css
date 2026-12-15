@@ -51,24 +51,6 @@ button { font: inherit; }
 @media (min-width: 760px) { .hero h1 { font-size: 132px; } }
 .status { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--ink-3); }
 
-/* Portada: Bambu waving from the workshop, above the drop. The frame keeps the video's shape (4:5) from the first
-   paint, so nothing below it jumps when the file arrives. */
-.bambu { display: grid; grid-template-columns: minmax(0, 1fr); border-bottom: 1px solid var(--line); }
-.bambu-frame { position: relative; aspect-ratio: 4 / 5; width: 100%; justify-self: center; background: #81696d; overflow: hidden;
-  /* A phone turned sideways or a short window: the whole frame fits on the screen, centered. */
-  max-width: max(240px, calc((100vh - 120px) * 0.8)); max-width: max(240px, calc((100svh - 120px) * 0.8)); }
-.bambu-frame video { display: block; width: 100%; height: 100%; object-fit: cover; }
-.bambu-toggle { position: absolute; right: 12px; bottom: 12px; width: 44px; height: 44px; display: grid; place-items: center;
-  border: 1px solid rgba(255, 255, 255, 0.75); background: rgba(0, 0, 0, 0.6); color: var(--ink); cursor: pointer; padding: 0; }
-.bambu-toggle:hover { background: rgba(0, 0, 0, 0.85); }
-.bambu-text { padding: 20px 20px 26px; display: flex; flex-direction: column; gap: 10px; }
-.bambu-text p { margin: 0; }
-.bambu-name { font-size: 72px; line-height: 0.85; }
-@media (min-width: 860px) {
-  .bambu { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .bambu-text { order: -1; justify-content: flex-end; padding: 40px 32px 40px 20px; border-right: 1px solid var(--line); }
-  .bambu-name { font-size: clamp(96px, 12vw, 132px); }
-}
 .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ink); display: inline-block; }
 .dot-hollow { background: none; border: 1px solid var(--ink); }
 
@@ -171,3 +153,43 @@ main:focus { outline: none; }
   .consent { flex-direction: row; align-items: center; justify-content: space-between; }
   .consent .btn { flex: none; padding: 10px 18px; }
 }
+
+/* ---------- Bambu's store (/tienda) ---------- */
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.tienda { border-bottom: 1px solid var(--line); }
+.tienda-scroll { overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: none; background: #3b2a35; }
+.tienda-scroll::-webkit-scrollbar { display: none; }
+.tienda-scene { --h: clamp(300px, 62vh, 640px); position: relative; height: var(--h); width: calc(var(--h) * 16 / 9); margin: 0 auto; }
+@supports (height: 1svh) { .tienda-scene { --h: clamp(300px, 62svh, 640px); } }
+@media (min-width: 900px) { .tienda-scene { height: auto; width: 100%; aspect-ratio: 16 / 9; } }
+.tienda-scene img { display: block; width: 100%; height: 100%; user-select: none; -webkit-user-select: none; }
+.tienda-spot { position: absolute; transform: translate(-50%, -50%); width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: transparent; cursor: pointer; display: grid; place-items: center; }
+.tienda-spot::before { content: ""; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.35), 0 2px 8px rgba(0, 0, 0, 0.5); }
+.tienda-spot::after { content: ""; position: absolute; inset: 6px; border-radius: 50%; border: 2px solid #fff; animation: tienda-pulse 1.8s ease-out infinite; }
+@keyframes tienda-pulse { from { transform: scale(0.5); opacity: 0.9; } to { transform: scale(1.4); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .tienda-spot::after { animation: none; opacity: 0; } }
+.tienda-spot-label { position: absolute; top: 40px; left: 50%; transform: translateX(-50%); white-space: nowrap; background: #000; color: #fff; padding: 2px 6px; font-family: var(--display); font-weight: 800; font-stretch: 75%; font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; pointer-events: none; }
+.tienda-bubble { position: absolute; left: 50%; top: 36%; transform: translate(-50%, -100%); margin: 0; width: max-content; max-width: 230px; background: #fff; color: #000; padding: 10px 12px; border-radius: 14px; font-size: 12px; line-height: 1.4; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4); }
+.tienda-bubble::after { content: ""; position: absolute; left: 50%; bottom: -8px; transform: translateX(-50%); border: 8px solid transparent; border-bottom: 0; border-top-color: #fff; }
+.tienda-hint { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 24px); text-align: center; background: rgba(0, 0, 0, 0.7); color: #fff; padding: 6px 10px; font-size: 11px; pointer-events: none; }
+.tienda-text { display: flex; flex-direction: column; gap: 10px; }
+.tienda-sheet { width: 100%; max-width: 560px; max-height: 86vh; max-height: 86svh; margin: auto auto 0; padding: 0; border: 1px solid var(--line); background: #0b0b0b; color: var(--ink); display: none; flex-direction: column; }
+.tienda-sheet[open] { display: flex; }
+.tienda-sheet::backdrop { background: rgba(0, 0, 0, 0.65); }
+/* While the sheet is open, the page behind it stays still. */
+html:has(.tienda-sheet[open]) { overflow: hidden; }
+@media (min-width: 700px) { .tienda-sheet { margin: auto; } }
+.tienda-sheet-head { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; gap: 8px; padding: 8px 8px 8px 12px; border-bottom: 1px solid var(--line); text-align: center; }
+.tienda-icon { width: 44px; height: 44px; border: 0; background: transparent; color: var(--ink); font-size: 18px; cursor: pointer; }
+.tienda-sheet-body { overflow-y: auto; overscroll-behavior: contain; padding: 16px 20px 24px; display: flex; flex-direction: column; gap: 14px; }
+.tienda-sheet-body > * { flex-shrink: 0; }
+.tienda-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.tienda-card { display: flex; flex-direction: column; gap: 6px; padding: 0 0 8px; border: 1px solid var(--line); background: transparent; color: var(--ink); text-align: left; cursor: pointer; font: inherit; }
+.tienda-card > span, .tienda-card > strong { padding: 0 8px; }
+.tienda-card-photo { display: block; aspect-ratio: 1 / 1; background: #151515; padding: 0 !important; }
+.tienda-card-photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.tienda-gallery { display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
+.tienda-gallery::-webkit-scrollbar { display: none; }
+/* Each photo is square and whole: as wide as most of the sheet, but never taller than half the screen. */
+.tienda-gallery img { min-width: 0; flex: 0 0 min(86%, 52vh); flex-basis: min(86%, 52svh); aspect-ratio: 1 / 1; object-fit: contain; background: #151515; scroll-snap-align: center; }
+.tienda-gallery img:only-child { flex-basis: min(100%, 52vh); flex-basis: min(100%, 52svh); }
