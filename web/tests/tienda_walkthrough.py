@@ -1,5 +1,5 @@
 """
-Walks through the test of the virtual store (/tienda) the way a phone and a computer see it: the workshop starts with
+Walks through the virtual store (/tienda) the way a phone and a computer see it: the workshop starts with
 Bambu in the middle, the dots can be tapped, the rack opens allka's garments and each one in detail with its link to the
 store, the dress form leads to the Archivo's pieces, Bambu says hello, and the sheet closes with its button, the Escape
 key and a tap outside it.
@@ -50,7 +50,6 @@ with sync_playwright() as p:
     check("on a phone the workshop is wider than the screen and starts with Bambu in the middle",
           start["wider"] and abs(start["bambu"] - start["view"] / 2) < 30, str(start))
     check("the page itself is not wider than the phone", start["pageW"] <= 390, str(start["pageW"]))
-    check("the test is kept out of search engines", "noindex" in (start["robots"] or ""), str(start["robots"]))
     check("a hint says to swipe and tap", page.locator(".tienda-hint").inner_text().startswith("Deslizá"))
     sizes = page.evaluate("() => [...document.querySelectorAll('.tienda-spot')].map(b => [b.offsetWidth, b.offsetHeight])")
     check("every dot is big enough for a finger (44 px)", all(w >= 44 and h >= 44 for w, h in sizes), str(sizes))

@@ -64,6 +64,7 @@ button { font: inherit; }
 .bambu-text { padding: 20px 20px 26px; display: flex; flex-direction: column; gap: 10px; }
 .bambu-text p { margin: 0; }
 .bambu-name { font-size: 72px; line-height: 0.85; }
+.bambu-store { align-self: flex-start; margin-top: 6px; }
 @media (min-width: 860px) {
   .bambu { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .bambu-text { order: -1; justify-content: flex-end; padding: 40px 32px 40px 20px; border-right: 1px solid var(--line); }

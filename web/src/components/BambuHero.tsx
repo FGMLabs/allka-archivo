@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { useLanguage } from "@/lib/i18n";
@@ -91,6 +92,9 @@ export function BambuHero() {
         <span className="small muted">{t("bambuEyebrow")}</span>
         <p className="display bambu-name">Bambu</p>
         <p className="soft">{t("bambuText")}</p>
+        <Link href="/tienda" className="btn bambu-store">
+          {t("bambuStore")}
+        </Link>
       </div>
     </section>
   );

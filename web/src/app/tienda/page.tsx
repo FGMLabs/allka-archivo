@@ -5,8 +5,7 @@ import { storeFacts } from "@/lib/storeFacts";
 
 export const metadata: Metadata = {
   title: "La tienda de Bambu · Allka Archivo",
-  // A test: kept out of search engines until the owner decides.
-  robots: { index: false, follow: false },
+  description: "Bambu atiende el taller de allka: la ropa de la tienda y las piezas únicas del Archivo.",
 };
 
 export default async function StorePage() {

@@ -283,6 +283,10 @@ with sync_playwright() as p:
           abs(wide["frameW"] - 540) < 2 and abs(wide["frameW"] / wide["frameH"] - 0.8) < 0.01 and text[1] <= wide["frameLeft"] + 1,
           f"frame {wide['frameW']}x{wide['frameH']} at {wide['frameLeft']}, text {text}")
     check("the page is not wider than the window", wide["pageW"] <= wide["viewW"])
+    store = page.locator(".bambu-store")
+    check("beside Bambu, a button leads to his store", store.is_visible() and store.get_attribute("href") == "/tienda")
+    store.click()
+    check("and it opens the store", becomes(page, "location.pathname === '/tienda' && !!document.querySelector('.tienda-scene')", 8000))
     page.screenshot(path=os.path.join(SHOTS, "portada-compu.png"))
     context.close()
 

@@ -673,9 +673,9 @@ Pendiente:
 
 ## Prueba de la tienda virtual (15/12/2026)
 
-Idea del dueño: que Bambu atienda la tienda y que los percheros tengan ropa de allka, como una interfaz donde se toca una prenda y se ve en detalle. Pidió primero una prueba rápida con el taller que ya existe. Rama `prueba/tienda-bambu`, que sale de `mejora/portada-bambu`. Es solo un link de prueba: no se publica ni hay un enlace a ella desde el sitio.
+Idea del dueño: que Bambu atienda la tienda y que los percheros tengan ropa de allka, como una interfaz donde se toca una prenda y se ve en detalle. Pidió primero una prueba rápida con el taller que ya existe. Rama `prueba/tienda-bambu`, que sale de `mejora/portada-bambu`. Primero fue solo un link de prueba. El 15/12/2026, después de probarla, el dueño pidió subirla: ahora la portada tiene un botón "ENTRÁ A SU TIENDA" debajo de Bambu, que lleva a `/tienda`, y la página ya no dice que es una prueba ni pide quedar afuera de los buscadores.
 
-- Página `/tienda` (`web/src/app/tienda/page.tsx` y `web/src/components/StoreScene.tsx`). Los buscadores no la indexan.
+- Página `/tienda` (`web/src/app/tienda/page.tsx` y `web/src/components/StoreScene.tsx`).
 - La imagen es el render ancho del taller (1920 × 1080, de la computadora del dueño), con el logo de allka puesto en el cartel igual que en el video: `web/public/tienda/taller.webp`, 73 KB.
 - Tres puntos para tocar, ubicados con la cámara de la escena en Blender:
   - El perchero abre las prendas de allka.com.ar (las cinco del probador: remera y short BRB, remera y short MYDAWG, mochila N.U.A). Cada una se ve en detalle, con todas sus fotos, el precio en dólares a 1500 y en pesos, y el botón para comprarla en la tienda. El link lleva `utm_source=allka_archivo&utm_medium=tienda`.
@@ -684,7 +684,7 @@ Idea del dueño: que Bambu atienda la tienda y que los percheros tengan ropa de 
 - En el celular, el taller es más ancho que la pantalla: arranca con Bambu en el medio y se recorre deslizando. En la computadora entra entero.
 - Los datos de las prendas salen de las páginas públicas de allka.com.ar, como en el probador. Se copiaron `web/src/catalog/store.ts`, `web/src/lib/storeFacts.ts` y `web/tests/store.test.mjs` de la rama `mejora/probador-tienda` (pull request #4), sin cambios. No se usa ninguna clave.
 - Lo que falta para la versión de verdad: las prendas del perchero en el render son las genéricas del taller, y Bambu está quieto. Hay que modelar en 3D las prendas reales, poner a Bambu detrás de un mostrador y volver a renderizar en la computadora del dueño. También hay que decidir si esto reemplaza la sección "De la tienda" del probador.
-- Probado: revisión de tipos, las 53 pruebas automáticas, el armado y `web/tests/tienda_walkthrough.py` (celular y computadora). Las fotos de la tienda no se pudieron ver en la computadora de prueba, que no llega a allka.com.ar. Sí se ven desde el celular.
+- Probado: revisión de tipos, las 53 pruebas automáticas, el armado, `web/tests/tienda_walkthrough.py` (celular y computadora) y `web/tests/portada_walkthrough.py` (que ahora también recorre el botón de la portada hasta la tienda). Las fotos de la tienda no se pudieron ver en la computadora de prueba, que no llega a allka.com.ar. Sí se ven desde el celular.
 
 ## Próximos pasos
 

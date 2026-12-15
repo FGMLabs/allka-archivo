@@ -104,7 +104,7 @@ export function StoreScene({ facts }: { facts: Record<StorePieceId, StoreFacts> 
           {t("tiendaTitle")}
         </h1>
         <p className="soft" style={{ margin: 0 }}>
-          {t("tiendaTest")}
+          {t("tiendaIntro")}
         </p>
       </div>
 
